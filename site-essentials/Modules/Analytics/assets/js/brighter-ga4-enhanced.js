@@ -1,6 +1,11 @@
 /**
- * Brighter GA4 Enhanced v5.6.0
+ * Brighter GA4 Enhanced v5.7.0
  * Lead Hierarchy + Selector Attribution + CTA Tracking
+ *
+ * v5.7.0 | 2026-11-29: newsletter and lead-magnet forms (inside a ga-subscribe,
+ * ga-newsletter or ga-lead_magnet wrapper) no longer send generate_lead from
+ * the browser. They send only form_subscribe / form_lead_magnet, matching the
+ * server, which counts only Save-lead forms and agent enquiries.
  *
  * v5.6.0 | 2026-11-28: lead accuracy (#319). Only chosen forms are tracked:
  * Breakdance forms, form[data-ga-lead] and forms inside a ga-* form wrapper.
@@ -295,6 +300,10 @@
     const NEVER_FORMS = 'form.cart, form.variations_form, form.checkout, form.woocommerce-cart-form, ' +
       'form.woocommerce-form, form.woocommerce-checkout, form[role="search"], form.search-form, form.dgwt-wcas-search-form';
     const serverLeads = !!(window.brighterGA4 && window.brighterGA4.serverLeads === true);
+    // Sign-ups, not leads: they send their own event and never generate_lead.
+    // Matched on the wrapper class only; the type guessed from a form's id or
+    // field count is too loose to stop a real enquiry counting.
+    const NOT_LEADS = '.ga-subscribe, .ga-newsletter, .ga-lead_magnet';
     const started = new WeakSet();
 
     function formPayload(form) {
@@ -328,10 +337,10 @@
     }
 
     // The form succeeded: its wrapper event (form_quote etc.) and, when the
-    // server isn't sending it, generate_lead.
+    // server isn't sending it and the form is a lead, generate_lead.
     function formSucceeded(form) {
       const payload = formPayload(form);
-      if (!serverLeads) gtag('event', 'generate_lead', payload);
+      if (!serverLeads && !form.closest(NOT_LEADS)) gtag('event', 'generate_lead', payload);
 
       const formRule = FORM_RULES.find(r => form.closest(r.s));
       if (formRule) {

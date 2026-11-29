@@ -21,6 +21,7 @@
  * v1.0 | 2026-10-23
  * v1.1 | 2026-11-28 — config.serverLeads: the browser skips generate_lead when the
  *                      server sends it (#319). Script 5.6.0.
+ * v1.2 | 2026-11-29 — Script 5.7.0: sign-up forms never send generate_lead.
  *
  * @package    SiteEssentials
  * @subpackage Modules\Analytics
@@ -38,7 +39,7 @@ class GA4_Tracker {
 	const HANDLE = 'brighter-ga4-enhanced';
 
 	/** Keep in step with the JS header — busts LiteSpeed/browser cache. */
-	const SCRIPT_VERSION = '5.6.0';
+	const SCRIPT_VERSION = '5.7.0';
 
 	public static function init() {
 		add_action( 'wp_head', [ __CLASS__, 'output_config' ], 5 );     // early: the bootstrap and enhanced script read window.brighterGA4

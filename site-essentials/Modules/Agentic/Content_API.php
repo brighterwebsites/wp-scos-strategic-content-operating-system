@@ -4,6 +4,9 @@
  *
  * v1.1 | 2026-10-21
  *
+ * v1.4 | 2026-11-30 — Every post type the site's own search shows (products,
+ *                      projects, CPTs), not only posts and pages. Optional
+ *                      `type` filter; results carry `type`.
  * v1.3 | 2026-11-30 — v2 intent/purpose (#170): results carry v2 keys; filters
  *                      accept old or new keys and match either in the database.
  * v1.2 | 2026-10-25 — /content/{slug} returns the rendered Markdown that
@@ -24,6 +27,10 @@
  *   GET /wp-json/scos/v1/site-info       the business, from Business Info (Business_Profile)
  *
  * All routes are unauthenticated GET — no write endpoints, no nonce required.
+ *
+ * Post types: whatever the site's own search shows visitors (public, not
+ * excluded from search, viewable), so agents see nothing a visitor can't.
+ * Filter: scos_agentic_content_post_types.
  * Filter params map to the real SCOS CA meta fields (scos_ca_purpose, scos_ca_intent).
  *
  * site-info comes from the Business Info fields (Business_Profile::get()).
@@ -75,6 +82,7 @@ class Content_API {
 					'sanitize_callback' => 'sanitize_text_field',
 					'description'       => 'Filter by scos_ca_intent: informational, commercial, transactional or navigational.',
 				],
+				'type'   => self::type_arg(),
 			],
 		] );
 
@@ -95,6 +103,7 @@ class Content_API {
 					'sanitize_callback' => 'sanitize_text_field',
 					'description'       => 'Filter by scos_ca_intent.',
 				],
+				'type'   => self::type_arg(),
 			],
 		] );
 
@@ -109,6 +118,7 @@ class Content_API {
 					'sanitize_callback' => 'sanitize_title',
 					'description'       => 'Post slug.',
 				],
+				'type' => self::type_arg(),
 			],
 		] );
 
@@ -129,8 +139,13 @@ class Content_API {
 		$purpose = (string) $request->get_param( 'purpose' );
 		$intent  = (string) $request->get_param( 'intent' );
 
+		$types = self::requested_types( $request );
+		if ( $types instanceof \WP_REST_Response ) {
+			return $types;
+		}
+
 		$args = [
-			'post_type'      => [ 'post', 'page' ],
+			'post_type'      => $types,
 			'post_status'    => 'publish',
 			'posts_per_page' => 20,
 			'no_found_rows'  => true,
@@ -152,8 +167,13 @@ class Content_API {
 		$purpose = (string) $request->get_param( 'purpose' );
 		$intent  = (string) $request->get_param( 'intent' );
 
+		$types = self::requested_types( $request );
+		if ( $types instanceof \WP_REST_Response ) {
+			return $types;
+		}
+
 		$args = [
-			'post_type'      => [ 'post', 'page' ],
+			'post_type'      => $types,
 			'post_status'    => 'publish',
 			'posts_per_page' => 100,
 			'no_found_rows'  => true,
@@ -173,10 +193,14 @@ class Content_API {
 	 * Return full content for one item by slug.
 	 */
 	public static function handle_content( \WP_REST_Request $request ): \WP_REST_Response {
-		$slug = (string) $request->get_param( 'slug' );
+		$slug  = (string) $request->get_param( 'slug' );
+		$types = self::requested_types( $request );
+		if ( $types instanceof \WP_REST_Response ) {
+			return $types;
+		}
 
 		$posts = get_posts( [
-			'post_type'      => [ 'post', 'page' ],
+			'post_type'      => $types,
 			'post_status'    => 'publish',
 			'name'           => $slug,
 			'posts_per_page' => 1,
@@ -202,6 +226,7 @@ class Content_API {
 		$response = [
 			'title'          => esc_html( get_the_title( $post ) ),
 			'slug'           => $post->post_name,
+			'type'           => $post->post_type,
 			'url'            => get_permalink( $post ),
 			'published_date' => get_the_date( 'Y-m-d', $post ),
 			'purpose'        => self::ca_value( $post, 'purpose' ),
@@ -269,6 +294,71 @@ class Content_API {
 	}
 
 	/**
+	 * Post types agents can read: what the site's own search shows visitors.
+	 *
+	 * @return string[]
+	 */
+	public static function post_types(): array {
+		$types = array_diff( get_post_types( [ 'public' => true, 'exclude_from_search' => false ] ), [ 'attachment' ] );
+
+		/**
+		 * Filter: scos_agentic_content_post_types
+		 *
+		 * @param string[] $types Post type slugs agents can search, list and read.
+		 */
+		$types = (array) apply_filters( 'scos_agentic_content_post_types', array_values( $types ) );
+
+		return array_values( array_filter( $types, static function ( $type ) {
+			return is_string( $type ) && is_post_type_viewable( $type );
+		} ) );
+	}
+
+	/**
+	 * Post types with their plural labels, e.g. [ 'product' => 'Products' ].
+	 *
+	 * @return array<string,string>
+	 */
+	public static function post_type_labels(): array {
+		$labels = [];
+		foreach ( self::post_types() as $type ) {
+			$object          = get_post_type_object( $type );
+			$labels[ $type ] = $object ? wp_specialchars_decode( (string) $object->labels->name, ENT_QUOTES ) : $type;
+		}
+		return $labels;
+	}
+
+	/** REST arg for the optional `type` filter. */
+	private static function type_arg(): array {
+		return [
+			'required'          => false,
+			'type'              => 'string',
+			'sanitize_callback' => 'sanitize_key',
+			'description'       => 'Optional post type, e.g. page, post, product.',
+		];
+	}
+
+	/**
+	 * The request's `type`, as a list of post types to query; every readable
+	 * type when absent. A 400 response for a type agents can't read.
+	 *
+	 * @return string[]|\WP_REST_Response
+	 */
+	private static function requested_types( \WP_REST_Request $request ) {
+		$all  = self::post_types();
+		$type = sanitize_key( (string) $request->get_param( 'type' ) );
+		if ( '' === $type ) {
+			return $all;
+		}
+		if ( in_array( $type, $all, true ) ) {
+			return [ $type ];
+		}
+		return new \WP_REST_Response( [
+			'error' => sprintf( 'Unknown type "%s". Use one of: %s.', $type, implode( ', ', $all ) ),
+			'types' => $all,
+		], 400 );
+	}
+
+	/**
 	 * Lightweight post shape for search/list endpoints.
 	 *
 	 * @param  \WP_Post $post
@@ -278,6 +368,7 @@ class Content_API {
 		return [
 			'title'   => esc_html( get_the_title( $post ) ),
 			'slug'    => $post->post_name,
+			'type'    => $post->post_type,
 			'url'     => get_permalink( $post ),
 			'excerpt' => wp_trim_words( wp_strip_all_tags( get_the_excerpt( $post ) ?: $post->post_content ), 30, '...' ),
 			'purpose' => self::ca_value( $post, 'purpose' ),

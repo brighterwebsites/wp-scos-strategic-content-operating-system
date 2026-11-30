@@ -4,6 +4,8 @@
  *
  * v1.0 | 2026-10-21
  * v1.1 | 2026-11-30 — purpose / intent values in the tool descriptions are the v2 keys (#170).
+ * v1.2 | 2026-11-30 — Optional `type` filter (post type) on search, list and get_content;
+ *                      tools cover every post type the site's search shows.
  *
  * One source of truth for the tools exposed to browser agents. Both the
  * /mcp/ widget (WebMCP_Widget) and the native document.modelContext
@@ -52,15 +54,26 @@ class WebMCP_Tools {
 			'type'        => 'string',
 			'description' => 'Optional. Filter by search intent. Values: informational, commercial, transactional, navigational.',
 		];
+		$labels = Content_API::post_type_labels();
+		$kinds  = [];
+		foreach ( $labels as $slug => $label ) {
+			$kinds[] = $slug . ' (' . $label . ')';
+		}
+		$type = [
+			'type'        => 'string',
+			'enum'        => array_keys( $labels ),
+			'description' => 'Optional. Limit to one kind of item: ' . implode( ', ', $kinds ) . '.',
+		];
 
 		$tools = [
 			[
 				'name'        => 'search_content',
-				'description' => sprintf( "Search %s's service pages, case studies and articles by keyword, optionally filtered by content type (purpose) or search intent. Returns title, slug, excerpt, url, purpose and intent for each match.", $site ),
+				'description' => sprintf( "Search %s's pages, articles and other published items (%s) by keyword, optionally filtered by kind of item (type), content type (purpose) or search intent. Returns title, slug, type, excerpt, url, purpose and intent for each match.", $site, implode( ', ', $labels ) ),
 				'inputSchema' => [
 					'type'       => 'object',
 					'properties' => [
 						'query'   => [ 'type' => 'string', 'description' => 'Keyword to search for.' ],
+						'type'    => $type,
 						'purpose' => $purpose,
 						'intent'  => $intent,
 					],
@@ -68,37 +81,39 @@ class WebMCP_Tools {
 				],
 				'base'        => $base,
 				'path'        => '/search',
-				'query'       => [ 'query', 'purpose', 'intent' ],
+				'query'       => [ 'query', 'type', 'purpose', 'intent' ],
 				'annotations' => $ro,
 			],
 			[
 				'name'        => 'list_content',
-				'description' => sprintf( 'List all published content on %s, optionally filtered by content type (purpose) or search intent. Use this to see the available topics before drilling into one.', $site ),
+				'description' => sprintf( 'List published content on %s (newest first, up to 100), optionally filtered by kind of item (type), content type (purpose) or search intent. Use this to see what exists before drilling into one item.', $site ),
 				'inputSchema' => [
 					'type'       => 'object',
 					'properties' => [
+						'type'    => $type,
 						'purpose' => $purpose,
 						'intent'  => $intent,
 					],
 				],
 				'base'        => $base,
 				'path'        => '/list',
-				'query'       => [ 'purpose', 'intent' ],
+				'query'       => [ 'type', 'purpose', 'intent' ],
 				'annotations' => $ro,
 			],
 			[
 				'name'        => 'get_content',
-				'description' => sprintf( 'Get the full text of one %s page or article by its slug. Use search_content or list_content first to find the slug.', $site ),
+				'description' => sprintf( 'Get the full text of one %s item (page, article, product, …) by its slug. Use search_content or list_content first to find the slug, and pass its type too when you have it.', $site ),
 				'inputSchema' => [
 					'type'       => 'object',
 					'properties' => [
-						'slug' => [ 'type' => 'string', 'description' => 'The URL slug of the page or post.' ],
+						'slug' => [ 'type' => 'string', 'description' => 'The URL slug of the item.' ],
+						'type' => $type,
 					],
 					'required'   => [ 'slug' ],
 				],
 				'base'        => $base,
 				'path'        => '/content/{slug}',
-				'query'       => [],
+				'query'       => [ 'type' ],
 				'annotations' => $ro,
 			],
 			[

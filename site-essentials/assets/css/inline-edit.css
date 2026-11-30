@@ -1,0 +1,77 @@
+/* SCOS — click-to-edit list table cells (Core\Inline_Edit)
+ * v1.0 | 2026-11-30 — #116
+ */
+
+.scos-ie {
+	position: relative;
+	display: flex;
+	align-items: flex-start;
+	gap: var(--scos-s-1);
+	min-height: 22px;
+}
+
+.scos-ie__view {
+	flex: 1 1 auto;
+	min-width: 0;
+	cursor: pointer;
+}
+
+/* Links inside the view (pathway, linked FAQ) keep their own click. */
+.scos-ie__view a {
+	cursor: pointer;
+}
+
+.scos-ie__btn {
+	flex: 0 0 auto;
+	padding: 0;
+	margin: 0;
+	border: 0;
+	background: none;
+	color: var(--scos-ink-subtle);
+	cursor: pointer;
+	opacity: 0;
+	transition: opacity .12s;
+	line-height: 1;
+}
+
+.scos-ie__btn .dashicons {
+	font-size: var(--scos-fs-lg);
+	width: var(--scos-fs-lg);
+	height: var(--scos-fs-lg);
+}
+
+tr:hover .scos-ie__btn,
+.scos-ie__btn:focus {
+	opacity: 1;
+}
+
+.scos-ie__btn:hover,
+.scos-ie__btn:focus {
+	color: var(--scos-accent);
+}
+
+.scos-ie__input {
+	width: 100%;
+	max-width: 100%;
+	font-size: var(--scos-fs-sm);
+	min-height: 26px;
+}
+
+textarea.scos-ie__input {
+	min-height: 64px;
+	resize: vertical;
+}
+
+.scos-ie--busy .scos-ie__view {
+	opacity: .5;
+}
+
+.scos-ie__msg {
+	display: block;
+	font-size: var(--scos-fs-xs);
+	color: var(--scos-ink-subtle);
+}
+
+.scos-ie__msg--error {
+	color: var(--scos-danger);
+}

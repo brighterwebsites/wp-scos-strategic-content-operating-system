@@ -20,6 +20,7 @@
  * // v1.2 | 2026-11-30 — Skip post types with no public view, and don't follow
  * //   redirects. A review CPT with no single page 301s to the homepage, and the
  * //   homepage text was being stored as each review's content.
+ * //   Images: use data-src over a lazy-load data: placeholder; never emit data: URIs.
  *
  * @package    SiteEssentials
  * @subpackage Modules\ContentArchitecture
@@ -367,7 +368,16 @@ class Rendered_Content_Extractor {
 				if ( ! $node instanceof \DOMElement ) {
 					return '';
 				}
-				$src = trim( $node->getAttribute( 'src' ) );
+				// Lazy-load plugins (LiteSpeed etc.) put a data: placeholder in src
+				// and the real URL in data-src. Never emit a data: URI.
+				$src = '';
+				foreach ( [ 'data-src', 'data-lazy-src', 'src' ] as $attr ) {
+					$candidate = trim( $node->getAttribute( $attr ) );
+					if ( '' !== $candidate && 0 !== stripos( $candidate, 'data:' ) ) {
+						$src = $candidate;
+						break;
+					}
+				}
 				$alt = trim( $node->getAttribute( 'alt' ) );
 				return '' === $src ? '' : ' ![' . $alt . '](' . $src . ') ';
 

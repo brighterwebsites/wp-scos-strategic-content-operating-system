@@ -3,6 +3,7 @@
  * Site Schema Module — settings view.
  *
  * v1.5 | 2026-10-03 — Merchant tab (return policy, shipping)
+ * v1.6 | 2026-11-30 — Purpose help text uses the v2 names (#170).
  *
  * Tabbed panel: Local Business | Success Stories | Product | Service | Merchant
  * SCOS design system: scos__header, scos__tabs, scos-card, scos-form.
@@ -196,7 +197,7 @@ $current_guide = isset( $guide_urls[ $current_tab ] ) ? $guide_urls[ $current_ta
 									<input type="checkbox" id="scos_site_schema_product_purpose_auto" name="scos_site_schema_product_purpose_auto" value="1"<?php checked( $product_purpose_auto, '1' ); ?>>
 									<span class="scos-toggle__track"></span>
 								</label>
-								<p class="description"><?php esc_html_e( 'Apply this Product schema to any page whose Content Architecture purpose is set to Product (product-page). No post IDs needed.', 'site-essentials' ); ?></p>
+								<p class="description"><?php esc_html_e( 'Apply this Product schema to any page whose Content Architecture purpose is set to Product. No post IDs needed.', 'site-essentials' ); ?></p>
 							</td>
 						</tr>
 						<tr>
@@ -255,7 +256,7 @@ $current_guide = isset( $guide_urls[ $current_tab ] ) ? $guide_urls[ $current_ta
 									<input type="checkbox" id="scos_site_schema_service_purpose_auto" name="scos_site_schema_service_purpose_auto" value="1"<?php checked( $service_purpose_auto, '1' ); ?>>
 									<span class="scos-toggle__track"></span>
 								</label>
-								<p class="description"><?php esc_html_e( 'Apply this Service schema to any page whose Content Architecture purpose is set to Service (service-page). No post IDs needed.', 'site-essentials' ); ?></p>
+								<p class="description"><?php esc_html_e( 'Apply this Service schema to any page whose Content Architecture purpose is set to Service. No post IDs needed.', 'site-essentials' ); ?></p>
 							</td>
 						</tr>
 						<tr>

@@ -18,6 +18,9 @@
  *                      WooCommerce trail helper moved to breadcrumb-shortcode.php.
  * v1.10 | 2026-11-26 — Placeholder quoting leaves valid JSON alone and never touches a colon
  *                      inside a string ("0151:%%abn%%"), which was dropping LocalBusiness.
+ * v1.11 | 2026-11-30 — v2 purpose keys (#170): purpose read through Meta_Fields::normalise()
+ *                      (service / product). Singular pages with purpose collection are typed
+ *                      CollectionPage and about-brand AboutPage, unless custom schema has that type.
  *
  * Outputs consolidated @graph schema for all page types.
  * Uses template_redirect to ensure WordPress conditionals work.
@@ -26,7 +29,8 @@
  * - scos_schema_custom: Custom JSON-LD to merge into @graph
  * - scos_seo_tldr: TLDR/description text
  * - scos_seo_breadcrumb_title: Override breadcrumb label for current page
- * - scos_ca_purpose: Detect service/product pages (value: 'service-page', 'product-page')
+ * - scos_ca_purpose: Detect service/product pages (v2 keys 'service', 'product'; old keys mapped),
+ *   and type collection / about-brand pages as CollectionPage / AboutPage
  * - scos_ca_word_count, scos_ca_reading_time: Content metrics
  *
  * Kill Switch Controls:
@@ -175,6 +179,23 @@ function bw_output_schema_graph() {
     // The graph carries the BreadcrumbList. A WooCommerce breadcrumb element would
     // print a second one in the body; an empty array makes WC skip its markup.
     add_filter('woocommerce_structured_data_breadcrumblist', '__return_empty_array');
+}
+
+
+/**
+ * A post's Content Architecture purpose as a v2 key (#170), e.g. 'service'.
+ * Old stored values ('service-page') are mapped. Empty when unset.
+ *
+ * @param int $post_id Post ID.
+ * @return string
+ */
+function bw_schema_ca_purpose($post_id) {
+    $raw = (string) get_post_meta($post_id, 'scos_ca_purpose', true);
+    $fields = '\SiteEssentials\Modules\ContentArchitecture\Meta_Fields';
+    if (class_exists($fields)) {
+        return (string) $fields::normalise('purpose', $raw, (string) get_post_type($post_id));
+    }
+    return strtolower(trim($raw));
 }
 
 /**
@@ -754,6 +775,19 @@ function bw_render_schema_graph() {
         }
     }
 
+    // Singular pages: purpose types the WebPage node (#170). Same node, so every
+    // @id reference still points at it; skipped when custom schema already has the type.
+    if ($post_id && !is_home() && !is_archive()) {
+        $page_types = ['collection' => 'CollectionPage', 'about-brand' => 'AboutPage'];
+        $ca_purpose = bw_schema_ca_purpose($post_id);
+        if (isset($page_types[$ca_purpose])) {
+            $custom = (string) get_post_meta($post_id, 'scos_schema_custom', true);
+            if (false === strpos($custom, '"' . $page_types[$ca_purpose] . '"')) {
+                $webpage["@type"] = $page_types[$ca_purpose];
+            }
+        }
+    }
+
     $graph[] = $webpage;
     
     // ============================================
@@ -999,7 +1033,7 @@ function bw_render_schema_graph() {
     // ============================================
     
     if (is_singular('page')) {
-        $purpose = get_post_meta($post_id, 'scos_ca_purpose', true);
+        $purpose = bw_schema_ca_purpose($post_id);
         $has_custom_schema = !empty(get_post_meta($post_id, 'scos_schema_custom', true));
 
         // Skip inline Service generation if the admin template block below will handle this page.
@@ -1008,13 +1042,13 @@ function bw_render_schema_graph() {
         $service_purpose_auto = (bool) get_option( 'scos_site_schema_service_purpose_auto' );
         $service_id_list      = bw_schema_parse_post_id_list( get_option( 'scos_site_schema_service_ids', '' ) );
         $template_will_handle = $service_template_set && (
-            ( $service_purpose_auto && $purpose === 'service-page' ) ||
+            ( $service_purpose_auto && $purpose === 'service' ) ||
             in_array( $post_id, $service_id_list, true )
         );
 
         // Only auto-generate the fallback inline Service schema when no custom schema AND
         // the admin template block won't already output one for this page.
-        if ($purpose === 'service-page' && !$has_custom_schema && !$template_will_handle) {
+        if ($purpose === 'service' && !$has_custom_schema && !$template_will_handle) {
             $description = get_the_excerpt();
           
             $graph[] = [
@@ -1067,10 +1101,9 @@ function bw_render_schema_graph() {
             $include_product = true;
         }
 
-        // Content Architecture purpose: auto-apply when purpose = product-page
+        // Content Architecture purpose: auto-apply when purpose = product
         if ( !$include_product && get_option('scos_site_schema_product_purpose_auto') ) {
-            $purpose = get_post_meta( $singular_id, 'scos_ca_purpose', true );
-            if ( $purpose === 'product-page' ) {
+            if ( bw_schema_ca_purpose( $singular_id ) === 'product' ) {
                 $include_product = true;
             }
         }
@@ -1088,7 +1121,7 @@ function bw_render_schema_graph() {
         }
     }
     
-    // Service — on single post or page when its ID is in the list, or when purpose = service-page
+    // Service — on single post or page when its ID is in the list, or when purpose = service
     if ($singular_id) {
         $service_post_ids = get_option( 'scos_site_schema_service_ids', '' ) ?: get_option( 'bw_service_post_ids', '' );
         $service_schema   = get_option( 'scos_site_schema_service', '' ) ?: get_option( 'bw_service_schema', '' );
@@ -1096,10 +1129,9 @@ function bw_render_schema_graph() {
         $ids = apply_filters('bw_schema_service_post_ids', $ids, $singular_id);
         $include_service = in_array($singular_id, $ids, true) || apply_filters('bw_schema_force_include_service', false, $singular_id);
 
-        // Content Architecture purpose: auto-apply when purpose = service-page
+        // Content Architecture purpose: auto-apply when purpose = service
         if ( !$include_service && get_option('scos_site_schema_service_purpose_auto') ) {
-            $purpose = get_post_meta( $singular_id, 'scos_ca_purpose', true );
-            if ( $purpose === 'service-page' ) {
+            if ( bw_schema_ca_purpose( $singular_id ) === 'service' ) {
                 $include_service = true;
             }
         }

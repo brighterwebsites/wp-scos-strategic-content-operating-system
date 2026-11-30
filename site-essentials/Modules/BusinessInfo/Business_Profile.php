@@ -3,6 +3,7 @@
  * Business Profile — the site's business, as agents should describe it
  *
  * v1.0 | 2026-10-21
+ * v1.1 | 2026-11-30 — Services match purpose service or the old service-page (#170).
  *
  * One read-only view of the business built from the Business Info fields
  * (scos_biz_*), with WordPress fallbacks where a field is empty. Agent-facing
@@ -10,7 +11,8 @@
  *   - get_site_info (scos/v1/site-info, WebMCP tool)
  *   - the generated /llms.txt
  *
- * Services: published content with scos_ca_purpose = service-page. A site
+ * Services: published content with scos_ca_purpose = service (or the old
+ * value service-page, until every site has run the #170 migration). A site
  * that has not been classified yet falls back to the child pages of its
  * /services/ page.
  *
@@ -71,8 +73,8 @@ class Business_Profile {
 			'post_status'    => 'publish',
 			'posts_per_page' => self::MAX_SERVICES,
 			'orderby'        => [ 'menu_order' => 'ASC', 'title' => 'ASC' ],
-			'meta_key'       => 'scos_ca_purpose', // phpcs:ignore WordPress.DB.SlowDBQuery
-			'meta_value'     => 'service-page',    // phpcs:ignore WordPress.DB.SlowDBQuery
+			// phpcs:ignore WordPress.DB.SlowDBQuery
+			'meta_query'     => [ [ 'key' => 'scos_ca_purpose', 'value' => [ 'service', 'service-page' ], 'compare' => 'IN' ] ],
 			'no_found_rows'  => true,
 		] );
 

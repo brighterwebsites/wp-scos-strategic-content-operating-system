@@ -3,7 +3,8 @@
  * Field Tooltips - Inline Help
  *
  * File: class-field-tooltips.php
- * Version: 1.0.0
+ * Version: 1.1.0
+ * v1.1.0 | 2026-11-30 — intent / purpose tooltips come from Meta_Fields (v2 keys, #170).
  *
  * Responsibilities:
  * - Add tooltip help icons to dropdown fields
@@ -119,41 +120,18 @@ class BW_Field_Tooltips {
      * Get Intent tooltips
      */
     private static function get_intent_tooltips() {
-        return [
-            '' => 'Not applicable or not yet determined',
-            'informational' => 'User seeking knowledge or answers to questions',
-            'commercial' => 'User researching products/services before making a purchase decision',
-            'transactional' => 'User ready to take action (buy, book, sign up, contact)',
-            'navigational' => 'User looking for a specific page, brand, or website',
-            'retention' => 'Content for existing customers/clients to keep them engaged',
-            'support' => 'Help documentation, troubleshooting, FAQs',
-            'eeat-trust' => 'Authority and credibility building content (Experience, Expertise, Authoritativeness, Trust)',
-            'system-functional' => 'Internal system pages (login, dashboard, account management)',
-            'informational-problem' => 'User identifying or understanding a problem they\'re experiencing',
-            'informational-solution' => 'User looking for solutions to a known problem',
-            'commercial-decision-support' => 'Content helping users make informed purchase decisions (comparisons, reviews, guides)'
-        ];
+        $fields = '\SiteEssentials\Modules\ContentArchitecture\Meta_Fields';
+        $tips   = class_exists($fields) ? $fields::intent_descriptions() : [];
+        return ['' => 'Not applicable or not yet determined'] + $tips;
     }
 
     /**
      * Get Purpose tooltips
      */
     private static function get_purpose_tooltips() {
-        return [
-            '' => 'Not applicable or not yet determined',
-            'pillar' => 'High-level topic hub that links to supporting content and serves as the main authority page for a subject',
-            'service-page' => 'Page detailing a specific service your business offers',
-            'product-page' => 'Page detailing a specific product, model, or package',
-            'supporting' => 'Standard blog article or content piece that supports a pillar topic',
-            'case-study' => 'Real-world example demonstrating results, process, or client success story',
-            'conversion-hub' => 'Page specifically designed to drive a conversion action (quote request, booking, purchase)',
-            'resource-guide' => 'Comprehensive how-to content, downloadable resource, checklist, or toolkit',
-            'authority-page' => 'Deep expertise content establishing thought leadership and industry authority',
-            'location-page' => 'Geographic or location-specific content (city pages, service areas)',
-            'industry-page' => 'Sector or industry-specific content targeting a particular vertical',
-            'landing-page' => 'Dedicated page for paid traffic (PPC, ads, campaigns) with focused conversion goal',
-            'legal-terms' => 'Terms of service, privacy policy, disclaimers, and other legal documentation'
-        ];
+        $fields = '\SiteEssentials\Modules\ContentArchitecture\Meta_Fields';
+        $tips   = class_exists($fields) ? $fields::purpose_descriptions() : [];
+        return ['' => 'Not applicable or not yet determined'] + $tips;
     }
 
     /**

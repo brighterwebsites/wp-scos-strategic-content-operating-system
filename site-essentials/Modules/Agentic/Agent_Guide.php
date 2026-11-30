@@ -3,6 +3,7 @@
  * Agentic — Agent Guide (shortcodes for the /mcp/ guide page)
  *
  * v1.0 | 2026-11-25 — #272
+ * v1.1 | 2026-11-30 — v2 purpose keys (#170): service, product, social-proof, guide; queries match old values too.
  *
  * The /mcp/ page explains to people and to AI assistants what an assistant
  * can do on this site. Most of that depends on the site: whether agent
@@ -39,10 +40,10 @@ class Agent_Guide {
 
 	/** Content purposes worth naming, and how to say each one. */
 	const PURPOSES = [
-		'service-page' => 'services',
-		'product-page' => 'products',
-		'case-study'   => 'case studies',
-		'pillar'       => 'guides',
+		'service'      => 'services',
+		'product'      => 'products',
+		'social-proof' => 'case studies and reviews',
+		'guide'        => 'guides',
 	];
 
 	public static function init(): void {
@@ -317,9 +318,9 @@ class Agent_Guide {
 		if ( '' !== $term ) {
 			/* translators: %s: search term */
 			$links[] = $link( $api( '/search', [ 'query' => $term ] ), sprintf( __( 'search for "%s"', 'site-essentials' ), $term ) );
-			if ( isset( $purposes['service-page'] ) ) {
+			if ( isset( $purposes['service'] ) ) {
 				/* translators: %s: search term */
-				$links[] = $link( $api( '/search', [ 'query' => $term, 'purpose' => 'service-page' ] ), sprintf( __( 'service pages about "%s"', 'site-essentials' ), $term ) );
+				$links[] = $link( $api( '/search', [ 'query' => $term, 'purpose' => 'service' ] ), sprintf( __( 'service pages about "%s"', 'site-essentials' ), $term ) );
 			}
 		}
 		$by_purpose = $purposes
@@ -328,7 +329,7 @@ class Agent_Guide {
 			: __( 'content type (purpose)', 'site-essentials' );
 		$html      .= '<p><strong><code>search_content</code></strong><br>' . esc_html( sprintf(
 			/* translators: %s: "content type (purpose: …)" */
-			__( 'Search our pages and articles by keyword. It can be narrowed by %s or by what the visitor is trying to do (intent: informational, commercial, transact_lead, trust).', 'site-essentials' ),
+			__( 'Search our pages and articles by keyword. It can be narrowed by %s or by what the visitor is trying to do (intent: informational, commercial, transactional, navigational).', 'site-essentials' ),
 			$by_purpose
 		) ) . $try( $links ) . '</p>';
 
@@ -345,8 +346,7 @@ class Agent_Guide {
 				'posts_per_page' => 1,
 				'fields'         => 'ids',
 				'no_found_rows'  => true,
-				'meta_key'       => 'scos_ca_intent',
-				'meta_value'     => 'commercial',
+				'meta_query'     => [ [ 'key' => 'scos_ca_intent', 'value' => self::stored_values( 'intent', 'commercial' ), 'compare' => 'IN' ] ],
 			] );
 		}, 12 * HOUR_IN_SECONDS, self::CACHE_GROUP );
 		$links[]    = $commercial
@@ -430,12 +430,25 @@ class Agent_Guide {
 	}
 
 	/**
+	 * Stored values meaning a v2 intent / purpose key, so sites not yet migrated
+	 * still match (#170). Drop once the fleet migration is done (cleanup PR).
+	 *
+	 * @param string $field 'intent' or 'purpose'.
+	 * @param string $key   v2 key.
+	 * @return string[]
+	 */
+	private static function stored_values( string $field, string $key ): array {
+		$fields = '\SiteEssentials\Modules\ContentArchitecture\Meta_Fields';
+		return class_exists( $fields ) ? (array) $fields::stored_values( $field, $key ) : [ $key ];
+	}
+
+	/**
 	 * Purposes that have published content, value => plain name.
 	 *
 	 * @return array<string,string>
 	 */
 	private static function purposes(): array {
-		return (array) Cache_Helper::remember( 'purposes', static function () {
+		return (array) Cache_Helper::remember( 'purposes_v2', static function () {
 			$found = [];
 			foreach ( self::PURPOSES as $purpose => $label ) {
 				$ids = get_posts( [
@@ -444,8 +457,7 @@ class Agent_Guide {
 					'posts_per_page' => 1,
 					'fields'         => 'ids',
 					'no_found_rows'  => true,
-					'meta_key'       => 'scos_ca_purpose',
-					'meta_value'     => $purpose,
+					'meta_query'     => [ [ 'key' => 'scos_ca_purpose', 'value' => self::stored_values( 'purpose', $purpose ), 'compare' => 'IN' ] ],
 				] );
 				if ( $ids ) {
 					$found[ $purpose ] = $label;
@@ -465,8 +477,7 @@ class Agent_Guide {
 				'post_status'    => 'publish',
 				'posts_per_page' => 3,
 				'no_found_rows'  => true,
-				'meta_key'       => 'scos_ca_purpose',
-				'meta_value'     => 'service-page',
+				'meta_query'     => [ [ 'key' => 'scos_ca_purpose', 'value' => self::stored_values( 'purpose', 'service' ), 'compare' => 'IN' ] ],
 				'orderby'        => 'menu_order title',
 				'order'          => 'ASC',
 			] );

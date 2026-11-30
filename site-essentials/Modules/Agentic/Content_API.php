@@ -4,6 +4,8 @@
  *
  * v1.1 | 2026-10-21
  *
+ * v1.3 | 2026-11-30 — v2 intent/purpose (#170): results carry v2 keys; filters
+ *                      accept old or new keys and match either in the database.
  * v1.2 | 2026-10-25 — /content/{slug} returns the rendered Markdown that
  *                      Content Architecture stores (scos_ca_content_md) for
  *                      builder pages, instead of an empty body and a note.
@@ -65,13 +67,13 @@ class Content_API {
 					'required'          => false,
 					'type'              => 'string',
 					'sanitize_callback' => 'sanitize_text_field',
-					'description'       => 'Filter by scos_ca_purpose (e.g. service-page, pillar, case-study).',
+					'description'       => 'Filter by scos_ca_purpose (e.g. service, product, social-proof, guide).',
 				],
 				'intent' => [
 					'required'          => false,
 					'type'              => 'string',
 					'sanitize_callback' => 'sanitize_text_field',
-					'description'       => 'Filter by scos_ca_intent (e.g. informational, commercial, transact_lead).',
+					'description'       => 'Filter by scos_ca_intent: informational, commercial, transactional or navigational.',
 				],
 			],
 		] );
@@ -202,8 +204,8 @@ class Content_API {
 			'slug'           => $post->post_name,
 			'url'            => get_permalink( $post ),
 			'published_date' => get_the_date( 'Y-m-d', $post ),
-			'purpose'        => get_post_meta( $post->ID, 'scos_ca_purpose', true ),
-			'intent'         => get_post_meta( $post->ID, 'scos_ca_intent', true ),
+			'purpose'        => self::ca_value( $post, 'purpose' ),
+			'intent'         => self::ca_value( $post, 'intent' ),
 			'content'        => $content,
 			'format'         => $format,
 		];
@@ -241,20 +243,20 @@ class Content_API {
 	 */
 	private static function apply_meta_filters( array $args, string $purpose, string $intent ): array {
 		$clauses = [];
+		$fields  = '\SiteEssentials\Modules\ContentArchitecture\Meta_Fields';
+		$has_ca  = class_exists( $fields );
 
-		if ( '' !== $purpose ) {
+		foreach ( [ 'purpose' => $purpose, 'intent' => $intent ] as $field => $value ) {
+			if ( '' === $value ) {
+				continue;
+			}
+			// Old keys from existing agent prompts are mapped to v2 (#170), and a v2
+			// key also matches posts on sites still storing the old value.
+			$key       = $has_ca ? $fields::normalise( $field, $value ) : $value;
 			$clauses[] = [
-				'key'     => 'scos_ca_purpose',
-				'value'   => $purpose,
-				'compare' => '=',
-			];
-		}
-
-		if ( '' !== $intent ) {
-			$clauses[] = [
-				'key'     => 'scos_ca_intent',
-				'value'   => $intent,
-				'compare' => '=',
+				'key'     => 'scos_ca_' . $field,
+				'value'   => $has_ca && '' !== $key ? $fields::stored_values( $field, $key ) : [ $value ],
+				'compare' => 'IN',
 			];
 		}
 
@@ -278,9 +280,22 @@ class Content_API {
 			'slug'    => $post->post_name,
 			'url'     => get_permalink( $post ),
 			'excerpt' => wp_trim_words( wp_strip_all_tags( get_the_excerpt( $post ) ?: $post->post_content ), 30, '...' ),
-			'purpose' => get_post_meta( $post->ID, 'scos_ca_purpose', true ),
-			'intent'  => get_post_meta( $post->ID, 'scos_ca_intent', true ),
+			'purpose' => self::ca_value( $post, 'purpose' ),
+			'intent'  => self::ca_value( $post, 'intent' ),
 		];
+	}
+
+	/**
+	 * A post's intent or purpose as a v2 key (#170). Empty when unset.
+	 *
+	 * @param \WP_Post $post  Post.
+	 * @param string   $field 'intent' or 'purpose'.
+	 * @return string
+	 */
+	private static function ca_value( \WP_Post $post, string $field ): string {
+		$raw    = (string) get_post_meta( $post->ID, 'scos_ca_' . $field, true );
+		$fields = '\SiteEssentials\Modules\ContentArchitecture\Meta_Fields';
+		return class_exists( $fields ) ? (string) $fields::normalise( $field, $raw, $post->post_type ) : $raw;
 	}
 
 	/**

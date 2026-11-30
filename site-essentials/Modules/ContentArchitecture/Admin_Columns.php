@@ -18,6 +18,9 @@
  *                     (scos_ca_qe_loaded = post ID). Stops one post's CA fields being
  *                     copied onto another, or reset when pre-population fails.
  * v1.4 | 2026-10-20 — Remove Pillar column, Quick Edit and Bulk Edit fields (#171).
+ * v1.5 | 2026-11-30 — v2 intent/purpose (#170): values normalised on read, Purpose
+ *                     filter matches old values too, Service Pathway uses the
+ *                     shared Meta_Fields::service_pathway_posts() list.
  */
 
 namespace SiteEssentials\Modules\ContentArchitecture;
@@ -138,9 +141,9 @@ class Admin_Columns {
 					'cluster'      => $term   ? (int) $term->term_id   : 0,
 					'topic'        => $t_term ? (int) $t_term->term_id  : 0,
 					// intent: legacy system stored term IDs (not slugs) — no usable fallback
-					'intent'       => (string) get_post_meta( $post_id, 'scos_ca_intent', true ),
-					// purpose: legacy key bw_purpose shares the same slugs (pillar, supporting, etc.)
-					'purpose'      => $scos_or_legacy( 'scos_ca_purpose',  'bw_purpose' ),
+					'intent'       => Meta_Fields::normalise( 'intent', (string) get_post_meta( $post_id, 'scos_ca_intent', true ), (string) get_post_type( $post_id ) ),
+					// purpose: falls back to legacy bw_purpose; old slugs are mapped to v2 keys.
+					'purpose'      => Meta_Fields::normalise( 'purpose', $scos_or_legacy( 'scos_ca_purpose', 'bw_purpose' ), (string) get_post_type( $post_id ) ),
 					// maturity: legacy key bw_cont_maturity shares the same slugs
 					'maturity'     => $scos_or_legacy( 'scos_ca_maturity', 'bw_cont_maturity' ),
 					'index-status' => (string) get_post_meta( $post_id, 'scos_ca_index_status', true ),
@@ -171,7 +174,7 @@ class Admin_Columns {
 				break;
 
 			case 'scos_ca_intent':
-				$val    = get_post_meta( $post_id, 'scos_ca_intent', true );
+				$val    = Meta_Fields::normalise( 'intent', (string) get_post_meta( $post_id, 'scos_ca_intent', true ), (string) get_post_type( $post_id ) );
 				$opts   = Meta_Fields::intent_options();
 				$colors = Meta_Fields::intent_colors();
 				if ( $val && isset( $opts[ $val ] ) ) {
@@ -186,7 +189,7 @@ class Admin_Columns {
 				break;
 
 			case 'scos_ca_purpose':
-				$val    = get_post_meta( $post_id, 'scos_ca_purpose', true );
+				$val    = Meta_Fields::normalise( 'purpose', (string) get_post_meta( $post_id, 'scos_ca_purpose', true ), (string) get_post_type( $post_id ) );
 				$opts   = Meta_Fields::purpose_options();
 				$colors = Meta_Fields::purpose_colors();
 				if ( $val && isset( $opts[ $val ] ) ) {
@@ -401,14 +404,10 @@ class Admin_Columns {
 					</label>
 
 					<?php
-					$qe_pathway_pages = get_posts( [
-						'post_type'   => get_post_types( [ 'public' => true ], 'names' ),
-						'numberposts' => -1,
-						'orderby'     => 'title',
-						'order'       => 'ASC',
-						'meta_query'  => [ [ 'key' => 'scos_ca_purpose', 'value' => [ 'service-page', 'product-page', 'conversion-hub' ], 'compare' => 'IN' ] ],
-						'fields'      => 'ids',
-					] );
+					$qe_pathway_pages = wp_list_pluck(
+						array_merge( [], ...array_values( Meta_Fields::service_pathway_posts( array_values( get_post_types( [ 'public' => true ], 'names' ) ) ) ) ),
+						'ID'
+					);
 					?>
 
 					<label class="scos-qe-label">
@@ -536,14 +535,10 @@ class Admin_Columns {
 					</label>
 
 					<?php
-					$be_pathway_pages = get_posts( [
-						'post_type'   => get_post_types( [ 'public' => true ], 'names' ),
-						'numberposts' => -1,
-						'orderby'     => 'title',
-						'order'       => 'ASC',
-						'meta_query'  => [ [ 'key' => 'scos_ca_purpose', 'value' => [ 'service-page', 'product-page', 'conversion-hub' ], 'compare' => 'IN' ] ],
-						'fields'      => 'ids',
-					] );
+					$be_pathway_pages = wp_list_pluck(
+						array_merge( [], ...array_values( Meta_Fields::service_pathway_posts( array_values( get_post_types( [ 'public' => true ], 'names' ) ) ) ) ),
+						'ID'
+					);
 					?>
 
 					<label class="scos-qe-label">
@@ -787,9 +782,11 @@ class Admin_Columns {
 
 		if ( ! empty( $_GET['scos_filter_purpose'] ) ) {
 			$meta_query   = (array) ( $query->get( 'meta_query' ) ?: [] );
-			$meta_query[] = [
-				'key'   => 'scos_ca_purpose',
-				'value' => sanitize_text_field( wp_unslash( $_GET['scos_filter_purpose'] ) ),
+			$filter_purpose = Meta_Fields::normalise( 'purpose', sanitize_text_field( wp_unslash( $_GET['scos_filter_purpose'] ) ) );
+			$meta_query[]   = [
+				'key'     => 'scos_ca_purpose',
+				'value'   => Meta_Fields::stored_values( 'purpose', $filter_purpose ),
+				'compare' => 'IN',
 			];
 			$query->set( 'meta_query', $meta_query );
 		}

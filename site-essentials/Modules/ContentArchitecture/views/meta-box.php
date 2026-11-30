@@ -20,11 +20,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-$purpose_type_labels = [
-	'service-page'   => '[Service]',
-	'product-page'   => '[Product]',
-	'conversion-hub' => '[Hub]',
-];
+$ca_purpose_options = \SiteEssentials\Modules\ContentArchitecture\Meta_Fields::purpose_options();
 ?>
 
 <div class="scos-ca-wrap">
@@ -135,18 +131,18 @@ $purpose_type_labels = [
 					<label for="scos_ca_service_pathway_id"><?php esc_html_e( 'Service Pathway', 'site-essentials' ); ?></label>
 					<select name="scos_ca_service_pathway_id" id="scos_ca_service_pathway_id">
 						<option value="0"><?php esc_html_e( '— None —', 'site-essentials' ); ?></option>
-						<?php foreach ( $service_pathway_pages as $p ) :
-							$p_purpose = get_post_meta( $p->ID, 'scos_ca_purpose', true );
-							$type_suffix = isset( $purpose_type_labels[ $p_purpose ] )
-								? ' ' . $purpose_type_labels[ $p_purpose ] : '';
-						?>
-							<option value="<?php echo esc_attr( $p->ID ); ?>"
-								<?php selected( $fields['service_pathway_id'], $p->ID ); ?>>
-								<?php echo esc_html( get_the_title( $p ) . $type_suffix ); ?>
-							</option>
+						<?php foreach ( $service_pathway_groups as $group_purpose => $group_posts ) : ?>
+							<optgroup label="<?php echo esc_attr( $ca_purpose_options[ $group_purpose ] ?? $group_purpose ); ?>">
+								<?php foreach ( $group_posts as $p ) : ?>
+									<option value="<?php echo esc_attr( $p->ID ); ?>"
+										<?php selected( $fields['service_pathway_id'], $p->ID ); ?>>
+										<?php echo esc_html( get_the_title( $p ) ); ?>
+									</option>
+								<?php endforeach; ?>
+							</optgroup>
 						<?php endforeach; ?>
 					</select>
-					<p class="scos-ca-help"><?php esc_html_e( 'Link to the related Service, Product, or Conversion Hub this content drives towards.', 'site-essentials' ); ?></p>
+					<p class="scos-ca-help"><?php esc_html_e( 'The service, product, conversion tool or commercial collection this content drives towards.', 'site-essentials' ); ?></p>
 				</div>
 
 			</div>
@@ -169,7 +165,7 @@ $purpose_type_labels = [
 							</option>
 						<?php endforeach; ?>
 					</select>
-					<p class="scos-ca-help"><?php esc_html_e( 'User search intent for this content.', 'site-essentials' ); ?></p>
+					<p class="scos-ca-help"><?php esc_html_e( 'What the searcher wants: to learn, compare, act or find a page.', 'site-essentials' ); ?></p>
 				</div>
 
 				<!-- Purpose -->
@@ -183,7 +179,8 @@ $purpose_type_labels = [
 							</option>
 						<?php endforeach; ?>
 					</select>
-					<p class="scos-ca-help"><?php esc_html_e( 'Content purpose in strategy.', 'site-essentials' ); ?></p>
+					<?php $ca_purpose_desc = \SiteEssentials\Modules\ContentArchitecture\Meta_Fields::purpose_descriptions(); ?>
+					<p class="scos-ca-help"><?php echo esc_html( $ca_purpose_desc[ $fields['purpose'] ] ?? __( 'What the page is for on the site.', 'site-essentials' ) ); ?></p>
 				</div>
 
 				<!-- Content Maturity -->

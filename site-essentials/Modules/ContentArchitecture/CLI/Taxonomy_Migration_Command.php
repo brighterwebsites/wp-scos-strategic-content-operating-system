@@ -6,6 +6,7 @@
  * Logic lives in Taxonomy_Migration; this class is only the interface.
  *
  * v1.0 | 2026-11-30
+ * v1.1 | 2026-11-30 — Help text: reports live beside the web root.
  *
  * @package    SiteEssentials
  * @subpackage Modules\ContentArchitecture\CLI
@@ -30,7 +31,7 @@ class Taxonomy_Migration_Command extends WP_CLI_Command {
 	 * Migrate intent / purpose values to the v2 taxonomy.
 	 *
 	 * Dry run by default: prints a summary and writes a CSV to
-	 * uploads/scos-reports/. --execute writes the changes, and needs a dry-run
+	 * scos-reports/ beside the web root. --execute writes the changes, and needs a dry-run
 	 * CSV from the last 24 hours. Old values are backed up to
 	 * _scos_ca_intent_v1 / _scos_ca_purpose_v1 for --rollback.
 	 *

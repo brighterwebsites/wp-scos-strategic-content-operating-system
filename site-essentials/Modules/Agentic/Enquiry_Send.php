@@ -13,6 +13,8 @@
  *                      marked unverified, and the person's click verifies it.
  * v2.1 | 2026-11-30 — An MCP send keeps its session: the lead's context has
  *                      mcp_session and the call log row gets the lead ref (#322).
+ * v2.2 | 2026-11-30 — Extra questions (scos_enquiry_extra_fields) reach the
+ *                      business inside the message; the lead keeps them as fields.
  *
  * WHAT THIS IS FOR
  * ----------------
@@ -455,7 +457,7 @@ class Enquiry_Send {
 	 * @return bool
 	 */
 	private static function deliver( array $pending, ?array $schema ): bool {
-		$values = $pending['values'];
+		$values = Enquiry_Form::fold_extras( $pending['values'], $schema );
 		$fields = $schema ? array_column( $schema['fields'], null, 'name' ) : [];
 
 		// Say where it came from, in the message the business reads.

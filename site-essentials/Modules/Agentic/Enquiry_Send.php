@@ -18,6 +18,10 @@
  *                      resend it or fall back to the link. IP / site limits unchanged.
  * v2.2 | 2026-11-30 — Extra questions (scos_enquiry_extra_fields) reach the
  *                      business inside the message; the lead keeps them as fields.
+ * v2.4 | 2026-11-30 — Held enquiries, verify tokens and send limits live in the
+ *                      se_enquiry_holds table (Enquiry_Holds), not transients: an
+ *                      object-cache purge wiped them. Links already sent as
+ *                      transients still work until they expire.
  *
  * WHAT THIS IS FOR
  * ----------------
@@ -28,7 +32,7 @@
  * person confirms (#225):
  *
  *   1. POST /enquiry/send → values checked against the form, held as pending
- *      (transient, 48 h), confirmation email sent to the person's address.
+ *      (Enquiry_Holds, 48 h), confirmation email sent to the person's address.
  *   2. The email links to ?scos-enquiry=<token>: a page showing exactly what
  *      will be sent. Its Send button is a POST, so mail scanners and link
  *      previews that fetch the URL can't confirm it.
@@ -41,8 +45,9 @@
  *   4. The confirmed enquiry is recorded as a lead (Lead_Store, channel
  *      agent, status verified), which the site's CRM can pull.
  *
- * The pending record never outlives its window: confirmed or expired, it's
- * deleted.
+ * The held enquiry never outlives its window: confirmed or expired, its copy
+ * in Enquiry_Holds is cleared, and the row (kept for the send limits) is
+ * deleted after three days.
  *
  * DELIVERY MODES (scos_agentic_enquiry_delivery)
  * ----------------------------------------------
@@ -80,8 +85,8 @@ class Enquiry_Send {
 	const OPTION_DELIVERY = 'scos_agentic_enquiry_delivery';
 	const CONFIRM_FIRST   = 'confirm_first';
 	const DELIVER_FIRST   = 'deliver_first';
-	const PENDING        = 'se_enquiry_pending_';
-	const RATE           = 'se_enquiry_rate_';
+	/** Transient prefix of enquiries held before v2.4. Read only, until they expire. */
+	const LEGACY_PENDING = 'se_enquiry_pending_';
 	const QUERY_VAR      = 'scos-enquiry';
 	const TTL            = 2 * DAY_IN_SECONDS;
 	const CHANNEL_REST   = 'rest';
@@ -113,6 +118,7 @@ class Enquiry_Send {
 		if ( ! self::is_enabled() ) {
 			return;
 		}
+		Enquiry_Holds::init();
 		add_action( 'template_redirect', [ __CLASS__, 'handle_confirm' ], 0 ); // before builders take over the request
 	}
 
@@ -177,7 +183,9 @@ class Enquiry_Send {
 			);
 		}
 
-		$limited = self::hit_limits( $email, self::CHANNEL_MCP !== $channel );
+		// Every connector request comes from the assistant's servers, so the per-IP limit is for REST only.
+		$ip      = self::CHANNEL_MCP !== $channel ? (string) ( $_SERVER['REMOTE_ADDR'] ?? '' ) : '';
+		$limited = self::hit_limits( $email, $ip );
 		if ( is_wp_error( $limited ) ) {
 			return $limited;
 		}
@@ -192,14 +200,16 @@ class Enquiry_Send {
 		];
 
 		if ( self::DELIVER_FIRST === self::delivery_mode() ) {
-			return self::submit_deliver_first( $pending, $clean['schema'], $fields, $ignored );
+			return self::submit_deliver_first( $pending, $clean['schema'], $fields, $ignored, $ip );
 		}
 
-		$token = wp_generate_password( 32, false, false );
-		set_transient( self::PENDING . $token, $pending, self::TTL );
+		$token = Enquiry_Holds::create( $pending, self::CONFIRM_FIRST, $ip, self::TTL );
+		if ( null === $token ) {
+			return new \WP_Error( 'scos_enquiry_hold_failed', __( 'The enquiry could not be saved just now. Give the person the pre-filled link from /enquiry/link instead.', 'site-essentials' ), [ 'status' => 503 ] );
+		}
 
 		if ( ! self::send_confirmation( $token, $email, $clean['values'], $fields, $agent ) ) {
-			delete_transient( self::PENDING . $token );
+			Enquiry_Holds::fail( $token );
 			return new \WP_Error( 'scos_enquiry_mail_failed', __( 'The confirmation email could not be sent. Give the person the pre-filled link from /enquiry/link instead.', 'site-essentials' ), [ 'status' => 502 ] );
 		}
 
@@ -223,7 +233,7 @@ class Enquiry_Send {
 	 *
 	 * @return array|\WP_Error
 	 */
-	private static function submit_deliver_first( array $pending, array $schema, array $fields, array $ignored ) {
+	private static function submit_deliver_first( array $pending, array $schema, array $fields, array $ignored, string $ip ) {
 		$pending['ref']       = Lead_Store::new_ref();
 		$pending['delivered'] = true;
 
@@ -232,11 +242,10 @@ class Enquiry_Send {
 		}
 		self::record_lead( $pending, $schema, 'unverified' );
 
-		$token = wp_generate_password( 32, false, false );
-		set_transient( self::PENDING . $token, $pending, self::TTL );
-		$mailed = self::send_confirmation( $token, $pending['email'], $pending['values'], $fields, $pending['agent'], true );
-		if ( ! $mailed ) {
-			delete_transient( self::PENDING . $token ); // Nothing can verify it now; the lead expires.
+		$token  = Enquiry_Holds::create( $pending, self::DELIVER_FIRST, $ip, self::TTL );
+		$mailed = null !== $token && self::send_confirmation( $token, $pending['email'], $pending['values'], $fields, $pending['agent'], true );
+		if ( null !== $token && ! $mailed ) {
+			Enquiry_Holds::fail( $token ); // Nothing can verify it now; the lead expires.
 		}
 
 		$site = self::site_name();
@@ -282,7 +291,12 @@ class Enquiry_Send {
 		do_action( 'litespeed_control_set_nocache', 'scos enquiry confirmation' );
 
 		$token   = preg_replace( '/[^A-Za-z0-9]/', '', (string) wp_unslash( $_GET[ self::QUERY_VAR ] ) );
-		$pending = '' !== $token ? get_transient( self::PENDING . $token ) : false;
+		$pending = Enquiry_Holds::get( $token );
+		$legacy  = false;
+		if ( null === $pending && '' !== $token ) {
+			$pending = get_transient( self::LEGACY_PENDING . $token );
+			$legacy  = is_array( $pending );
+		}
 
 		if ( ! is_array( $pending ) ) {
 			self::page(
@@ -303,17 +317,35 @@ class Enquiry_Send {
 			}
 
 			// Claim it first, so a double click can't send it twice.
-			delete_transient( self::PENDING . $token );
+			if ( $legacy ) {
+				delete_transient( self::LEGACY_PENDING . $token );
+			} elseif ( ! Enquiry_Holds::claim( $token ) ) {
+				self::page(
+					__( 'This link has expired', 'site-essentials' ),
+					'<p>' . esc_html__( 'The enquiry was already sent, or the link is more than 48 hours old. Nothing more will be sent from it.', 'site-essentials' ) . '</p>' . self::form_link(),
+					410
+				);
+			}
 
 			if ( ! empty( $pending['delivered'] ) ) {
+				if ( ! $legacy ) {
+					Enquiry_Holds::finish( $token );
+				}
 				self::verify_delivered( $pending, $schema );
 			}
 
 			if ( ! self::deliver( $pending, $schema ) ) {
-				set_transient( self::PENDING . $token, $pending, self::TTL );
+				if ( $legacy ) {
+					set_transient( self::LEGACY_PENDING . $token, $pending, self::TTL );
+				} else {
+					Enquiry_Holds::release( $token );
+				}
 				self::page( __( 'That didn\'t go through', 'site-essentials' ), '<p>' . esc_html__( 'Your enquiry could not be sent just now. Please try again in a few minutes.', 'site-essentials' ) . '</p>' . self::form_link(), 500 );
 			}
 
+			if ( ! $legacy ) {
+				Enquiry_Holds::finish( $token );
+			}
 			self::record_lead( $pending, $schema );
 
 			self::page(
@@ -716,32 +748,30 @@ class Enquiry_Send {
 	 *
 	 * @return true|\WP_Error
 	 */
-	private static function hit_limits( string $email, bool $per_ip = true ) {
-		$limits  = self::DELIVER_FIRST === self::delivery_mode() ? self::LIMITS_DELIVER_FIRST : self::LIMITS;
-		$ip      = (string) ( $_SERVER['REMOTE_ADDR'] ?? '' );
-		$buckets = [
-			'email' => self::RATE . 'e_' . md5( strtolower( $email ) ),
-			'ip'    => self::RATE . 'i_' . md5( wp_salt( 'nonce' ) . $ip ),
-			'site'  => self::RATE . 'site',
-		];
-		if ( ! $per_ip ) {
-			unset( $buckets['ip'] ); // Every connector request shares the assistant's IP.
+	/**
+	 * Check the send limits against the sends recorded in Enquiry_Holds.
+	 * The send itself is counted when its hold is created.
+	 *
+	 * @param string $ip '' when the per-IP limit doesn't apply (MCP).
+	 * @return true|\WP_Error
+	 */
+	private static function hit_limits( string $email, string $ip ) {
+		$limits = self::DELIVER_FIRST === self::delivery_mode() ? self::LIMITS_DELIVER_FIRST : self::LIMITS;
+		$checks = [ 'email' => $email, 'ip' => Enquiry_Holds::ip_hash( $ip ), 'site' => '' ];
+		if ( '' === $ip ) {
+			unset( $checks['ip'] );
 		}
 
-		foreach ( $buckets as $kind => $key ) {
-			$hits = get_transient( $key );
-			if ( is_array( $hits ) && $hits['n'] >= $limits[ $kind ][0] ) {
-				if ( 'email' === $kind ) {
-					return self::already_sent_error( max( 60, (int) $hits['until'] - time() ) );
-				}
-				return new \WP_Error( 'scos_enquiry_rate_limited', __( 'Too many enquiries have been prepared recently. Give the person the pre-filled link from /enquiry/link instead.', 'site-essentials' ), [ 'status' => 429 ] );
+		foreach ( $checks as $kind => $value ) {
+			[ $max, $window ] = $limits[ $kind ];
+			$recent           = Enquiry_Holds::recent( $kind, $value, $window );
+			if ( $recent['count'] < $max ) {
+				continue;
 			}
-		}
-		foreach ( $buckets as $kind => $key ) {
-			$hits = get_transient( $key );
-			$hits = is_array( $hits ) ? $hits : [ 'n' => 0, 'until' => time() + $limits[ $kind ][1] ];
-			++$hits['n'];
-			set_transient( $key, $hits, max( 1, $hits['until'] - time() ) );
+			if ( 'email' === $kind ) {
+				return self::already_sent_error( max( 60, $recent['oldest'] + $window - time() ) );
+			}
+			return new \WP_Error( 'scos_enquiry_rate_limited', __( 'Too many enquiries have been prepared recently. Give the person the pre-filled link from /enquiry/link instead.', 'site-essentials' ), [ 'status' => 429 ] );
 		}
 		return true;
 	}

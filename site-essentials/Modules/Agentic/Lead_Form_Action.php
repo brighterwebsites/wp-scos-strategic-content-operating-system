@@ -3,6 +3,8 @@
  * Agentic — Breakdance form action "SCOS: Save lead"
  *
  * v1.0 | 2026-11-24
+ * v1.2 | 2026-11-30 — Leads are written as submitted, not verified: nobody
+ *                      checked the email address (#340).
  * v1.1 | 2026-11-30 — A link lead records the MCP session that prepared it
  *                      (context mcp_session) and points the call log at it (#322).
  *
@@ -78,7 +80,7 @@ class Lead_Form_Action extends \Breakdance\Forms\Actions\Action {
 
 			$ref = Lead_Store::insert( [
 				'channel' => $channel,
-				'status'  => 'verified', // A person pressed send.
+				'status'  => 'submitted', // A person pressed send; nobody checked the email address.
 				'source'  => 'breakdance',
 				'post_id' => (int) ( $extra['postId'] ?? 0 ),
 				'form_id' => (int) ( $extra['formId'] ?? 0 ),

@@ -39,7 +39,7 @@ class List_Leads extends Abstract_Scos_Ability {
 		}
 		wp_register_ability( 'scos/list-leads', [
 			'label'         => __( 'SCOS: List Leads', 'site-essentials' ),
-			'description'   => __( 'Lists the leads this site has received, oldest change first: enquiries typed into its forms (channel form), sent from an agent\'s pre-filled link (link), and sent by an agent and confirmed by the person (agent). Each lead has a stable id, a status (unverified, verified, expired), a standard contact block (name, email, phone, message) and every form field. To collect only new or changed leads, pass next_cursor from the previous reply as since; a lead comes back again when its status changes, so match on id. While has_more is true, call again. Read-only, no AI inside.', 'site-essentials' ),
+			'description'   => __( 'Lists the leads this site has received, oldest change first: enquiries typed into its forms (channel form), sent from an agent\'s pre-filled link (link), and sent by an agent and confirmed by the person (agent). Each lead has a stable id, a status (submitted: typed into a form, email not checked; unverified: sent by an agent, awaiting the person\'s email confirmation; verified: the person confirmed by email; expired: never confirmed), a standard contact block (name, email, phone, message) and every form field. To collect only new or changed leads, pass next_cursor from the previous reply as since; a lead comes back again when its status changes, so match on id. While has_more is true, call again. Read-only, no AI inside.', 'site-essentials' ),
 			'category'      => 'scos-agentic',
 			'ability_class' => self::class,
 		] );

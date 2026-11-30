@@ -6,6 +6,8 @@
  * v1.1 | 2026-11-24 — Adds a hidden fields[scos_lead_channel]=link to the
  *                      filled form, so "SCOS: Save lead" records the lead as
  *                      channel link, not form (#269).
+ * v1.2 | 2026-11-30 — A link from an MCP session also gets
+ *                      fields[scos_lead_session], so the lead names it (#322).
  *
  * On the enquiry page only, a small inline script reads the #scos-enquiry
  * fragment built by Enquiry_Form::build_link(), fills the annotated form,
@@ -45,6 +47,8 @@ class Enquiry_Prefill {
 			'fragment' => Enquiry_Form::FRAGMENT,
 			'form'     => trim( (string) get_option( Enquiry_Form::OPTION_FORM, '' ) ),
 			'marker'   => Lead_Store::LINK_MARKER,
+			'session'  => Lead_Store::LINK_SESSION,
+			'arg'      => Enquiry_Form::SESSION_ARG,
 		];
 
 		wp_print_inline_script_tag(
@@ -93,15 +97,20 @@ function show(f, tries) {
 		setTimeout(function () { show(f, tries + 1); }, 250);
 	}
 }
-function mark(f) {
-	var m = f.querySelector('input[name="fields[' + c.marker + ']"]');
+function hidden(f, name, value) {
+	var m = f.querySelector('input[name="fields[' + name + ']"]');
 	if (!m) {
 		m = document.createElement('input');
 		m.type = 'hidden';
-		m.name = 'fields[' + c.marker + ']';
+		m.name = 'fields[' + name + ']';
 		f.appendChild(m);
 	}
-	m.value = 'link';
+	m.value = value;
+}
+function mark(f) {
+	hidden(f, c.marker, 'link');
+	var s = p.get(c.arg) || '';
+	if (/^[a-f0-9]{32}$/.test(s)) hidden(f, c.session, s);
 }
 function go() {
 	var f = document.querySelector(c.form ? 'form[toolname="' + c.form.replace(/"/g, '') + '"]' : 'form[toolname]');

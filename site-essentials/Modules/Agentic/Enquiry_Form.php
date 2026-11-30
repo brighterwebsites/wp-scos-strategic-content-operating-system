@@ -20,6 +20,8 @@
  *                      Enquiry_Phone. A bad number is a 400
  *                      scos_enquiry_invalid_phone listing each field and why,
  *                      and the public schema tells agents the expected format.
+ * v1.6 | 2026-11-30 — build_link() can carry the MCP session (scos_session) so a
+ *                      form sent from the link is attributed to it (#322).
  *
  * WHAT THIS IS FOR
  * ----------------
@@ -75,6 +77,7 @@ class Enquiry_Form {
 	const OPTION_FORM = 'scos_agentic_enquiry_form';
 	const TRANSIENT   = 'se_enquiry_form_schema';
 	const FRAGMENT    = 'scos-enquiry';
+	const SESSION_ARG = 'scos_session';
 	const MAX_LENGTH  = 2000;
 
 	/** Input types an agent never fills. */
@@ -364,13 +367,17 @@ class Enquiry_Form {
 	 * @param  array $values field name => string or string[].
 	 * @return array|\WP_Error { url, filled[], missing_required[], ignored[] }
 	 */
-	public static function build_link( array $values ) {
+	public static function build_link( array $values, string $session = '' ) {
 		$clean = self::clean_values( $values );
 		if ( is_wp_error( $clean ) ) {
 			return $clean;
 		}
 
-		$pairs = [];
+		$pairs   = [];
+		$session = Agent_Call_Log::clean_session( $session );
+		if ( '' !== $session ) {
+			$pairs[] = self::SESSION_ARG . '=' . $session;
+		}
 		foreach ( $clean['values'] as $key => $items ) {
 			foreach ( $items as $item ) {
 				$pairs[] = rawurlencode( $key ) . '=' . rawurlencode( $item );

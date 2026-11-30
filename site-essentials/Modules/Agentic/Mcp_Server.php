@@ -4,6 +4,9 @@
  *
  * v1.0 | 2026-10-25
  * v1.1 | 2026-11-25 — Instructions and send_enquiry match the delivery mode (#267).
+ * v1.2 | 2026-11-30 — Every request is logged (Agent_Call_Log, #322). initialize
+ *                      returns an Mcp-Session-Id; prepare_enquiry_link carries
+ *                      the session so a submitted form is attributed to it.
  *
  * WHAT THIS IS FOR
  * ----------------
@@ -15,8 +18,9 @@
  *   POST /wp-json/scos/v1/mcp    JSON-RPC 2.0, one message or a batch
  *   GET                          405 (no server-initiated stream)
  *
- * Stateless: no session ID, no stream. Every response is plain JSON, which
- * the Streamable HTTP transport allows. Methods: initialize, ping,
+ * No stream: every response is plain JSON, which the Streamable HTTP
+ * transport allows. initialize returns an Mcp-Session-Id, used only to group
+ * calls in the log: an unknown or missing one is never refused. Methods: initialize, ping,
  * tools/list, tools/call, resources/list, prompts/list; notifications get 202.
  *
  * TOOLS
@@ -62,6 +66,7 @@ class Mcp_Server {
 		}
 		add_action( 'rest_api_init', [ __CLASS__, 'register_routes' ] );
 		add_filter( 'rest_pre_serve_request', [ __CLASS__, 'serve_empty' ], 10, 4 );
+		Agent_Call_Log::init();
 	}
 
 	public static function is_enabled(): bool {
@@ -111,9 +116,13 @@ class Mcp_Server {
 		$batch    = is_array( $body ) && array_is_list( $body );
 		$messages = $batch ? $body : [ $body ];
 		$replies  = [];
+		$session  = Agent_Call_Log::open_session( (string) $request->get_header( 'mcp-session-id' ), $messages );
 
 		foreach ( $messages as $message ) {
 			$reply = self::dispatch( $message );
+			if ( is_array( $message ) && isset( $message['method'] ) ) {
+				Agent_Call_Log::record( $message, $reply );
+			}
 			if ( null !== $reply ) {
 				$replies[] = $reply;
 			}
@@ -123,7 +132,11 @@ class Mcp_Server {
 			return self::empty_response(); // Notifications and responses only.
 		}
 
-		return self::json( $batch ? $replies : $replies[0] );
+		$response = self::json( $batch ? $replies : $replies[0] );
+		if ( $session['issued'] ) {
+			$response->header( 'Mcp-Session-Id', $session['id'] );
+		}
+		return $response;
 	}
 
 	/**
@@ -282,7 +295,7 @@ class Mcp_Server {
 			'inputSchema' => [ 'type' => 'object', 'properties' => [ 'fields' => $fields ], 'required' => [ 'fields' ] ],
 			'annotations' => [ 'readOnlyHint' => true, 'openWorldHint' => false ],
 			'run'         => static function ( array $args ) {
-				return Enquiry_Form::build_link( (array) ( $args['fields'] ?? [] ) );
+				return Enquiry_Form::build_link( (array) ( $args['fields'] ?? [] ), Agent_Call_Log::current_session() );
 			},
 		];
 

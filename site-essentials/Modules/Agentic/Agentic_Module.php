@@ -8,6 +8,7 @@
  *                      scos/list-leads, wp scos leads) (#269).
  * v1.7 | 2026-11-25 — Agent_Guide shortcodes: the rest of the /mcp/ page from
  *                      live settings, so one page works on any site (#272).
+ * v1.8 | 2026-11-30 — Public MCP call log + wp scos agent-calls (#322).
  *
  * Handles AI agent discovery and content accessibility for client sites.
  *
@@ -73,7 +74,7 @@ class Agentic_Module implements Module_Interface {
 	}
 
 	public static function get_version(): string {
-		return '1.7';
+		return '1.8';
 	}
 
 	// ── Lifecycle ─────────────────────────────────────────────────────────────
@@ -139,6 +140,14 @@ class Agentic_Module implements Module_Interface {
 			CLI\Markdown_Cache_Rule_Command::class,
 			[
 				'shortdesc' => 'Check or sync the .htaccess rule that lets Markdown requests skip the page cache.',
+			]
+		);
+
+		\WP_CLI::add_command(
+			'scos agent-calls',
+			CLI\Agent_Calls_Command::class,
+			[
+				'shortdesc' => 'What assistants did on the public MCP server, and which sessions ended in an enquiry.',
 			]
 		);
 

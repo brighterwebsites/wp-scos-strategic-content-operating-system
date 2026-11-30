@@ -5,6 +5,9 @@
  * v1.0 | 2026-11-25 — #272
  * v1.1 | 2026-11-30 — v2 purpose keys (#170): service, product, social-proof, guide; queries match old values too.
  * v1.2 | 2026-11-30 — Purpose / service lookups cover every post type the Content API serves.
+ * v1.3 | 2026-11-30 — When agents may send, the how-to leads with the POST and the link is
+ *                      the fallback. The POST body shows email (send needs it). The example
+ *                      link no longer fills every text field with "Jo".
  *
  * The /mcp/ page explains to people and to AI assistants what an assistant
  * can do on this site. Most of that depends on the site: whether agent
@@ -136,7 +139,7 @@ class Agent_Guide {
 				esc_html__( 'and add &name=value for each field (%s).', 'site-essentials' ),
 				'<a href="' . esc_url( Enquiry_API::get_url() ) . '">' . esc_html__( 'field names', 'site-essentials' ) . '</a>'
 			) . '</p>';
-			return '<div class="scos-agent-note scos-agent-note--howto">' . $html . self::send_paragraph( null ) . '</div>';
+			return '<div class="scos-agent-note scos-agent-note--howto">' . self::send_paragraph( null ) . $html . '</div>';
 		}
 
 		$base     = $schema['url'] . '#' . Enquiry_Form::FRAGMENT;
@@ -148,7 +151,10 @@ class Agent_Guide {
 			$template .= '&' . $field['name'] . '=' . strtoupper( preg_replace( '/[^a-z0-9]+/i', '_', $field['name'] ) );
 		}
 
-		$html .= '<p>' . esc_html__( 'No connection, token or POST request is needed. Build this link:', 'site-essentials' ) . '</p>';
+		$html .= '<p>' . ( Enquiry_Send::is_enabled()
+			? esc_html__( 'Can\'t make a POST request? Build this link instead. It needs no connection or token:', 'site-essentials' )
+			: esc_html__( 'No connection, token or POST request is needed. Build this link:', 'site-essentials' )
+		) . '</p>';
 		$html .= '<p class="scos-agent-code"><code>' . esc_html( $template ) . '</code></p>';
 
 		$items = [];
@@ -168,7 +174,7 @@ class Agent_Guide {
 		$html .= '<p><strong>' . esc_html__( 'Browser agents:', 'site-essentials' ) . '</strong> ' . esc_html__( 'open the link. Our contact form fills in. Show the person, and press the form\'s Send button only once they say yes.', 'site-essentials' ) . '</p>';
 		$html .= '<p><strong>' . esc_html__( 'Read-only assistants:', 'site-essentials' ) . '</strong> ' . esc_html__( 'give the person the link. Opening it fills in our contact form, and nothing is sent until they press Send, so tell them that plainly.', 'site-essentials' ) . '</p>';
 
-		return '<div class="scos-agent-note scos-agent-note--howto">' . $html . self::send_paragraph( $schema ) . '</div>';
+		return '<div class="scos-agent-note scos-agent-note--howto">' . self::send_paragraph( $schema ) . $html . '</div>';
 	}
 
 	/**
@@ -179,9 +185,10 @@ class Agent_Guide {
 			return '';
 		}
 
+		// Required fields, plus the email field: send always needs the person's email.
 		$body = [];
 		foreach ( $schema['fields'] ?? [] as $field ) {
-			if ( ! empty( $field['required'] ) ) {
+			if ( ! empty( $field['required'] ) || 'email' === $field['type'] ) {
 				$body[ $field['name'] ] = '…';
 			}
 		}
@@ -191,8 +198,8 @@ class Agent_Guide {
 		$json  = wp_json_encode( [ 'fields' => $body, 'agent' => 'your name' ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 		$hours = (int) ( Enquiry_Send::TTL / HOUR_IN_SECONDS );
 
-		$html  = '<p><strong>' . esc_html__( 'Agents that can make requests:', 'site-essentials' ) . '</strong> ';
-		$html .= esc_html__( 'show the person what you will send, then POST', 'site-essentials' );
+		$html  = '<p><strong>' . esc_html__( 'Send it for them (best, if you can make an HTTP request from code, a terminal or a fetch tool):', 'site-essentials' ) . '</strong> ';
+		$html .= esc_html__( 'no connector or token is needed. Show the person what you will send, including their email address, then POST', 'site-essentials' );
 		$html .= ' <code>' . esc_html( rest_url( Content_API::NAMESPACE . '/enquiry/send' ) ) . '</code> ';
 		$html .= esc_html__( 'with', 'site-essentials' ) . ' <code>' . esc_html( $json ) . '</code>. ';
 
@@ -224,7 +231,7 @@ class Agent_Guide {
 		$label = $field['label'] ?? '';
 		$desc  = $field['description'] ?? '';
 		if ( '' !== $label && 0 !== strcasecmp( $label, $field['name'] ) ) {
-			$parts[] = $label . ( '' !== $desc && $desc !== $label ? ': ' . $desc : '' ) . '.';
+			$parts[] = rtrim( $label . ( '' !== $desc && $desc !== $label ? ': ' . $desc : '' ), '.' ) . '.';
 		} elseif ( '' !== $desc ) {
 			$parts[] = rtrim( $desc, '.' ) . '.';
 		}
@@ -279,12 +286,32 @@ class Agent_Guide {
 					: __( 'Could I get a quote?', 'site-essentials' );
 			} elseif ( 'tel' === $field['type'] ) {
 				continue;
-			} else {
+			} elseif ( self::is_name_field( $field ) ) {
 				$value = 'Jo';
+			} elseif ( self::is_place_field( $field ) && '' !== self::example_place() ) {
+				$value = self::example_place();
+			} else {
+				// A required text field we can't give a believable value for
+				// (vehicle, company, …): leave it out rather than show "Jo".
+				continue;
 			}
 			$pairs[] = rawurlencode( $field['name'] ) . '=' . rawurlencode( $value );
 		}
 		return $schema['url'] . '#' . implode( '&', array_merge( [ Enquiry_Form::FRAGMENT ], $pairs ) );
+	}
+
+	private static function is_name_field( array $field ): bool {
+		$text = $field['name'] . ' ' . ( $field['label'] ?? '' );
+		return (bool) preg_match( '/name/i', $text ) && ! preg_match( '/company|business|organi[sz]ation|file|user/i', $text );
+	}
+
+	private static function is_place_field( array $field ): bool {
+		return (bool) preg_match( '/suburb|city|town|location|locality/i', $field['name'] . ' ' . ( $field['label'] ?? '' ) );
+	}
+
+	/** The business's own town: a real place for a suburb / city example. */
+	private static function example_place(): string {
+		return trim( (string) get_option( 'scos_biz_city', '' ) );
 	}
 
 	// ── [scos_agent_tool_examples] ──────────────────────────────────────────

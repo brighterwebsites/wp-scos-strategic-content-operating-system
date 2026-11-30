@@ -8,6 +8,7 @@
  * v1.3 | 2026-11-25 — The enquiry hint matches the delivery mode too (#272).
  * v1.4 | 2026-11-26 — privacy_items() split out for the privacy policy shortcode (#230).
  * v1.5 | 2026-11-26 — No "See our privacy policy" link when shown on the privacy policy itself.
+ * v1.6 | 2026-11-30 — Enquiry hint: when agents may send, sending comes first and the link second.
  *                      The rest of the /mcp/ page: Agent_Guide.
  *
  * Two pieces of page copy that must match what this site actually does, so
@@ -137,9 +138,23 @@ class Agent_Notices {
 			$format = [ 'base' => Enquiry_Form::page_url() . '#' . Enquiry_Form::FRAGMENT, 'example' => '' ];
 		}
 
+		$send  = Enquiry_Send::is_enabled();
 		$html  = '<div class="scos-agent-note scos-agent-note--enquiry">';
 		$html .= '<p><strong>' . esc_html__( 'For AI assistants:', 'site-essentials' ) . '</strong> ';
-		$html .= esc_html__( 'you can give the person a link that opens this form already filled in, for them to check and send. Start with', 'site-essentials' );
+		if ( $send ) {
+			// Sending first: agents that read this in a browser otherwise fill the form by hand.
+			$html .= sprintf(
+				/* translators: %s: the send address */
+				esc_html__( 'if you can make an HTTP request, send the enquiry for the person: POST it to %s (no connector or token needed). ', 'site-essentials' ),
+				'<code>' . esc_html( Enquiry_API::get_send_url() ) . '</code>'
+			);
+			$html .= Enquiry_Send::delivers_first()
+				? esc_html__( 'It reaches us straight away, and the person confirms by email that it came from them.', 'site-essentials' )
+				: esc_html__( 'The person confirms by email before it reaches us.', 'site-essentials' );
+			$html .= ' ' . esc_html__( 'Otherwise, give them a link that opens this form already filled in, for them to check and send. Start with', 'site-essentials' );
+		} else {
+			$html .= esc_html__( 'you can give the person a link that opens this form already filled in, for them to check and send. Start with', 'site-essentials' );
+		}
 		$html .= ' <code>' . esc_html( $format['base'] ) . '</code> ';
 		$html .= esc_html__( 'and add', 'site-essentials' ) . ' <code>&amp;name=value</code> ';
 		$html .= sprintf(
@@ -152,18 +167,11 @@ class Agent_Notices {
 		}
 		$html .= '</p>';
 
-		if ( Enquiry_Send::is_enabled() || Mcp_Server::is_enabled() ) {
-			$html .= '<p>';
-			if ( Enquiry_Send::delivers_first() ) {
-				$html .= esc_html__( 'Assistants that can send requests can also send it for them. It reaches us straight away, and the person confirms by email that it came from them.', 'site-essentials' ) . ' ';
-			} elseif ( Enquiry_Send::is_enabled() ) {
-				$html .= esc_html__( 'Assistants that can send requests can also send it for them; the person confirms by email first.', 'site-essentials' ) . ' ';
-			}
+		if ( $send || Mcp_Server::is_enabled() ) {
 			$mcp = self::guide_url();
 			if ( '' !== $mcp ) {
-				$html .= '<a href="' . esc_url( $mcp ) . '">' . esc_html__( 'How AI assistants can use this site', 'site-essentials' ) . '</a>';
+				$html .= '<p><a href="' . esc_url( $mcp ) . '">' . esc_html__( 'How AI assistants can use this site', 'site-essentials' ) . '</a></p>';
 			}
-			$html .= '</p>';
 		}
 
 		return $html . '</div>';

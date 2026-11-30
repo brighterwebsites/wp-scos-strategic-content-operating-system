@@ -24,6 +24,7 @@
  *   bw_cs_post_types() list (e.g. WooCommerce products), so their stored Markdown
  *   was empty and agents got no text. Legacy aggregation is now only a fallback.
  *   backfill() re-analyses published posts with no stored Markdown (wp scos ca analyse).
+ *   A failed render no longer overwrites existing Markdown with an empty string.
  *
  * @package    SiteEssentials
  * @subpackage Modules\ContentArchitecture
@@ -342,6 +343,12 @@ class Content_Analysis {
 			try {
 				delete_post_meta( $post_id, 'scos_ca_last_analyzed' );
 				self::analyze( $post_id, $post, true );
+				// Loopbacks fail now and then (edge or origin hiccup): one retry.
+				if ( '' === trim( (string) get_post_meta( $post_id, 'scos_ca_content_md', true ) ) ) {
+					sleep( 2 );
+					delete_post_meta( $post_id, 'scos_ca_last_analyzed' );
+					self::analyze( $post_id, $post, true );
+				}
 			} catch ( \Throwable $e ) {
 				update_post_meta( $post_id, 'scos_ca_last_analyzed', $post->post_modified );
 				error_log( 'SCOS CA backfill: analyze() failed for post ' . $post_id . ' — ' . $e->getMessage() );
@@ -400,7 +407,11 @@ class Content_Analysis {
 		// Rendered markdown — primary "extractable text/md" deliverable, consumed
 		// by AI prompts and the content inventory without re-rendering live.
 		if ( class_exists( Rendered_Content_Extractor::class ) ) {
-			update_post_meta( $post_id, 'scos_ca_content_md', Rendered_Content_Extractor::to_markdown( $clean ) );
+			$md = Rendered_Content_Extractor::to_markdown( $clean );
+			// A failed render must not wipe Markdown that agents are already reading.
+			if ( '' !== trim( $md ) || '' === trim( (string) get_post_meta( $post_id, 'scos_ca_content_md', true ) ) ) {
+				update_post_meta( $post_id, 'scos_ca_content_md', $md );
+			}
 		}
 
 		$reading_time = $stats['word_count'] > 0

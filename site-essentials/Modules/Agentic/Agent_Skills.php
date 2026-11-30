@@ -5,6 +5,7 @@
  * v1.1 | 2026-10-22
  *
  * v1.3 | 2026-10-25 — enquiry-handoff skill: send it, confirmed by email, when that's on (#225).
+ * v1.5 | 2026-11-30 — content-api skill lists the v2 purpose / intent values (#170).
  * v1.4 | 2026-11-25 — enquiry-handoff skill matches the delivery mode (#267).
  * v1.2 | 2026-10-25 — enquiry-handoff skill: build the link without POST.
  * v1.1 | 2026-10-22 — enquiry-handoff skill, listed only when an enquiry page
@@ -242,13 +243,14 @@ what exists rather than search for something specific.
 
 Both accept two optional filters that are the useful part of this API:
 
-- `purpose` — the role a page plays. Values include `service-page`, `pillar`,
-  `case-study`, `authority-page`, `supporting`, `resource-guide`.
-- `intent` — what a visitor wants. Values include `informational`,
-  `commercial`, `transact_lead`, `trust`.
+- `purpose` — the role a page plays: `service`, `product`, `social-proof`,
+  `about-brand`, `collection`, `conversion-tool`, `guide`, `answer`, `insight`,
+  `policy` or `functional`.
+- `intent` — what a visitor wants: `informational`, `commercial`,
+  `transactional` or `navigational`.
 
-So `GET /list?purpose=service-page` returns only service offerings, and
-`GET /search?query=seo&purpose=case-study` finds proof rather than pitch.
+So `GET /list?purpose=service` returns only service offerings, and
+`GET /search?query=seo&purpose=social-proof` finds proof rather than pitch.
 Prefer filtering over retrieving everything and sorting it yourself.
 
 An empty `purpose` or `intent` on a result means the field is unset on that

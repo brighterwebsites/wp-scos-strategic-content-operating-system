@@ -6,7 +6,10 @@
  *
  * @package BrighterCore
  * @subpackage SocialAmplification
- * @version 1.0.0
+ * @version 1.1.0
+ *
+ * v1.1.0 | 2026-11-30 — v2 purpose keys (#170): purpose normalised through Meta_Fields,
+ *                       then mapped to the content type (output values unchanged).
  */
 
 if (!defined('ABSPATH')) exit;
@@ -20,7 +23,7 @@ class BW_Content_Type_Helper {
      * - Check homepage first
      * - Pages: Check bw_purpose meta field (if not empty)
      * - Fallback: Map post type to content type
-     * - Archive only for content-collection purpose
+     * - Archive only for the collection purpose
      *
      * @param int $post_id Post ID
      * @param string $post_type Post type slug
@@ -45,38 +48,25 @@ class BW_Content_Type_Helper {
         if ($post_type === 'page') {
             $purpose = get_post_meta($post_id, 'scos_ca_purpose', true)
                     ?: get_post_meta($post_id, 'bw_purpose', true);
+            $ca_fields = '\SiteEssentials\Modules\ContentArchitecture\Meta_Fields';
+            if (!empty($purpose) && class_exists($ca_fields)) {
+                $purpose = $ca_fields::normalise('purpose', (string) $purpose, $post_type) ?: $purpose;
+            }
 
             if (!empty($purpose)) {
                 // Standardized purpose to content type mapping
                 $purpose_to_content_type = array(
-                    // Core content (educational / authority building)
-                    'pillar'              => 'article',
-                    'supporting'          => 'article',
-
-                    // Commercial
-                    'service-page'        => 'service',
-                    'product-page'        => 'product',
-
-                    // Conversion mechanics
-                    'conversion-hub'      => 'conversion',
-                    'conversion-event'    => 'conversion',
-                    'conversion-endpoint' => 'functional',  // Thank you pages
-
-                    // Proof
-                    'case-study'          => 'case-study',
-
-                    // Brand & trust
-                    'authority-page'      => 'brand',
-
-                    // Aggregation (ONLY archive mapping)
-                    'content-collection'  => 'archive',
-
-                    // Deep education
-                    'resource-guide'      => 'guide',
-
-                    // Legal & system
-                    'terms'               => 'policy',
-                    'functional'          => 'functional',
+                    'guide'           => 'guide',
+                    'answer'          => 'article',
+                    'insight'         => 'article',
+                    'service'         => 'service',
+                    'product'         => 'product',
+                    'conversion-tool' => 'conversion',
+                    'social-proof'    => 'case-study',
+                    'about-brand'     => 'brand',
+                    'collection'      => 'archive',
+                    'policy'          => 'functional',
+                    'functional'      => 'functional',
                 );
 
                 if (isset($purpose_to_content_type[$purpose])) {

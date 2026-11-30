@@ -22,6 +22,9 @@
  * v1.5 | 2026-06-24 — Load Suggest_Topics ability; pass endpointTopics + currentTopicId/Name to JS localization.
  * v1.6 | 2026-06-29 — Allow self-assignment in pillar and service pathway dropdowns (remove post exclude).
  * v1.7 | 2026-10-20 — Pillar Page field removed from the meta box; scos_ca_pillar_page_id deprecated (#171).
+ * v1.8 | 2026-11-30 — v2 intent/purpose (#170): stored values normalised on read;
+ *                      Service Pathway lists services, products, conversion tools
+ *                      and commercial collections, grouped by purpose.
  */
 
 namespace SiteEssentials\Modules\ContentArchitecture;
@@ -133,8 +136,8 @@ class Meta_Box {
 		$fields = [
 			'service_pathway_id'     => (int) get_post_meta( $post->ID, 'scos_ca_service_pathway_id', true ),
 			'intent_goal_faq_id'     => Intent_Goal_Resolver::get_faq_id( $post->ID ),
-			'intent'                 => (string) get_post_meta( $post->ID, 'scos_ca_intent', true ),
-			'purpose'                => (string) get_post_meta( $post->ID, 'scos_ca_purpose', true ),
+			'intent'                 => Meta_Fields::normalise( 'intent', (string) get_post_meta( $post->ID, 'scos_ca_intent', true ), $post->post_type ),
+			'purpose'                => Meta_Fields::normalise( 'purpose', (string) get_post_meta( $post->ID, 'scos_ca_purpose', true ), $post->post_type ),
 			'maturity'               => (string) get_post_meta( $post->ID, 'scos_ca_maturity', true ),
 			'intent_goal'            => (string) get_post_meta( $post->ID, 'scos_ca_intent_goal', true ),
 			'index_status'           => (string) get_post_meta( $post->ID, 'scos_ca_index_status', true ),
@@ -170,22 +173,10 @@ class Meta_Box {
 		if ( is_wp_error( $clusters ) ) { $clusters = []; }
 		if ( is_wp_error( $topics ) )   { $topics   = []; }
 
-		// ---- Service pathway pages: service, product, conversion-hub ----
-		// No self-exclude: a service/product/conversion-hub page can assign itself as
-		// its own pathway endpoint. Requires a save first so the purpose meta exists.
-		$service_pathway_pages = get_posts( [
-			'post_type'      => Taxonomies::get_post_types(),
-			'posts_per_page' => -1,
-			'post_status'    => 'publish',
-			'orderby'        => 'title',
-			'order'          => 'ASC',
-			'meta_query'     => [
-				'relation' => 'OR',
-				[ 'key' => 'scos_ca_purpose', 'value' => 'service-page' ],
-				[ 'key' => 'scos_ca_purpose', 'value' => 'product-page' ],
-				[ 'key' => 'scos_ca_purpose', 'value' => 'conversion-hub' ],
-			],
-		] );
+		// ---- Service pathway pages, grouped by purpose ----
+		// Services, products, conversion tools and commercial collections. No
+		// self-exclude: such a page can name itself as its own pathway endpoint.
+		$service_pathway_groups = Meta_Fields::service_pathway_posts( Taxonomies::get_post_types() );
 
 		include __DIR__ . '/views/meta-box.php';
 	}

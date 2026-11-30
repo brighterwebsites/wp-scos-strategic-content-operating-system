@@ -17,6 +17,8 @@
  * v1.0 | 2026-09-30
  * v1.1 | 2026-09-30 — intent_goal(); field rules rendering shared by the instructions classes.
  * v1.2 | 2026-10-18 — to_prompt() renders target_query when an instructions class returns one.
+ * v1.3 | 2026-11-30 — v2 purpose keys (#170): purpose() normalises the stored value and
+ *                      returns its description (role + CTA style); content_type() maps v2 keys.
  */
 
 declare( strict_types=1 );
@@ -106,27 +108,40 @@ class Writing_Context {
 	 * The page's purpose, as set in Content Architecture.
 	 *
 	 * @param int $post_id Post ID.
-	 * @return array{key:string,label:string} Empty strings when not set.
+	 * @return array{key:string,label:string,description:string} Empty strings when not set.
 	 */
 	public static function purpose( int $post_id ): array {
-		$key = $post_id ? sanitize_key( (string) get_post_meta( $post_id, 'scos_ca_purpose', true ) ) : '';
-		if ( '' === $key ) {
+		$empty = [
+			'key'         => '',
+			'label'       => '',
+			'description' => '',
+		];
+		$raw = $post_id ? (string) get_post_meta( $post_id, 'scos_ca_purpose', true ) : '';
+		if ( '' === trim( $raw ) ) {
+			return $empty;
+		}
+
+		$options = '\SiteEssentials\Modules\ContentArchitecture\Meta_Fields';
+		if ( ! class_exists( $options ) ) {
+			$key = sanitize_key( $raw );
 			return [
-				'key'   => '',
-				'label' => '',
+				'key'         => $key,
+				'label'       => $key,
+				'description' => '',
 			];
 		}
 
-		$label   = $key;
-		$options = '\SiteEssentials\Modules\ContentArchitecture\Meta_Fields';
-		if ( class_exists( $options ) ) {
-			$labels = (array) $options::purpose_options();
-			$label  = (string) ( $labels[ $key ] ?? $key );
+		$key = (string) $options::normalise( 'purpose', $raw, (string) get_post_type( $post_id ) );
+		if ( '' === $key ) {
+			return $empty;
 		}
+		$labels       = (array) $options::purpose_options();
+		$descriptions = (array) $options::purpose_descriptions();
 
 		return [
-			'key'   => $key,
-			'label' => $label,
+			'key'         => $key,
+			'label'       => (string) ( $labels[ $key ] ?? $key ),
+			'description' => (string) ( $descriptions[ $key ] ?? '' ),
 		];
 	}
 
@@ -162,17 +177,23 @@ class Writing_Context {
 	 * from a pillar. The post type is the fallback.
 	 *
 	 * @param string $post_type   Post type slug. May be empty.
-	 * @param string $purpose_key scos_ca_purpose value. May be empty.
+	 * @param string $purpose_key scos_ca_purpose value (v2 or old key). May be empty.
 	 * @return string One of: article, page, product, service, case-study (or a filtered value).
 	 */
 	public static function content_type( string $post_type, string $purpose_key = '' ): string {
+		$options = '\SiteEssentials\Modules\ContentArchitecture\Meta_Fields';
+		if ( '' !== $purpose_key && class_exists( $options ) ) {
+			$purpose_key = (string) $options::normalise( 'purpose', $purpose_key, $post_type );
+		}
+
+		// Output values (case-study, article…) are content types, not purpose keys.
 		$by_purpose = [
-			'service-page'   => 'service',
-			'product-page'   => 'product',
-			'case-study'     => 'case-study',
-			'pillar'         => 'article',
-			'supporting'     => 'article',
-			'resource-guide' => 'article',
+			'service'      => 'service',
+			'product'      => 'product',
+			'social-proof' => 'case-study',
+			'guide'        => 'article',
+			'answer'       => 'article',
+			'insight'      => 'article',
 		];
 
 		$by_post_type = [
@@ -262,7 +283,8 @@ class Writing_Context {
 
 		$purpose = (string) ( $instructions['purpose']['label'] ?? '' );
 		if ( '' !== $purpose ) {
-			$lines[] = '- Purpose of this page: ' . $purpose;
+			$purpose_desc = (string) ( $instructions['purpose']['description'] ?? '' );
+			$lines[]      = '- Purpose of this page: ' . $purpose . ( '' !== $purpose_desc ? ' (' . $purpose_desc . ')' : '' );
 		}
 
 		$intent_goal = (string) ( $instructions['intent_goal'] ?? '' );

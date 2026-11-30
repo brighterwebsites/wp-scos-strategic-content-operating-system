@@ -22,6 +22,7 @@
  * @subpackage Core
  *
  * v1.0 | 2026-10-08
+ * v1.1 | 2026-11-30 — scos_ca_intent / scos_ca_purpose returned as v2 keys (#170).
  */
 
 namespace SiteEssentials\Core;
@@ -115,9 +116,15 @@ class Scos_Rest_Field {
 	 * @return array{meta: array<string, mixed>, terms: array<string, string[]>}
 	 */
 	public static function get_post_data( int $post_id ): array {
-		$meta = [];
+		$meta      = [];
+		$options   = '\SiteEssentials\Modules\ContentArchitecture\Meta_Fields';
+		$post_type = (string) get_post_type( $post_id );
 		foreach ( self::META_KEYS as $key ) {
 			$meta[ $key ] = get_post_meta( $post_id, $key, true );
+			// Intent / purpose: v2 keys (#170), whatever the site has stored.
+			if ( ( 'scos_ca_intent' === $key || 'scos_ca_purpose' === $key ) && class_exists( $options ) ) {
+				$meta[ $key ] = $options::normalise( substr( $key, 8 ), (string) $meta[ $key ], $post_type );
+			}
 		}
 
 		$terms = [];

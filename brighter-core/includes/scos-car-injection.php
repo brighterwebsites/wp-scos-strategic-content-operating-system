@@ -23,6 +23,8 @@
  *                      service_pathway (id/title) → commercial-end-target (url/title).
  * v1.3 | 2026-07-15 — Remove all bw_* meta-key fallbacks; migration confirmed complete.
  *                      altc_strategic_lens and altc_topic taxonomy fallbacks retained (term data still valid).
+ * v1.4 | 2026-11-30 — intent / purpose are v2 keys (#170), via Meta_Fields. Archives, the blog
+ *                      index, search and 404 resolve at runtime (navigational + collection / functional).
  */
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
@@ -48,6 +50,13 @@ add_action( 'wp_head', function () {
 		}
 	}
 
+	// ── Intent / purpose: v2 keys, runtime values for views with no post meta ─
+	$ca_fields  = '\SiteEssentials\Modules\ContentArchitecture\Meta_Fields';
+	$ca_request = [ 'intent' => '', 'purpose' => '' ];
+	if ( class_exists( $ca_fields ) ) {
+		$ca_request = $post_id ? $ca_fields::get_for_post( (int) $post_id ) : $ca_fields::resolve_for_request();
+	}
+
 	// ── Minimal CAR for archives / blog home ─────────────────────────────────
 	if ( ! $post_id ) {
 		$scos = [
@@ -55,9 +64,9 @@ add_action( 'wp_head', function () {
 				'known-for-goal'        => [ 'title' => 'not_set', 'description' => 'not_set' ],
 				'topic'                 => 'not_set',
 				'topic-maturity'        => 'not_set',
-				'intent'                => 'not_set',
+				'intent'                => $ca_request['intent'] ?: 'not_set',
 				'answers'               => 'not_set',
-				'purpose'               => 'not_set',
+				'purpose'               => $ca_request['purpose'] ?: 'not_set',
 				'commercial-end-target' => null,
 			],
 			'meta' => [
@@ -152,9 +161,9 @@ add_action( 'wp_head', function () {
 			],
 			'topic'                 => $topic_name,
 		'topic-maturity'        => $val( 'scos_ca_maturity' ),
-		'intent'                => $val( 'scos_ca_intent' ),
+		'intent'                => $ca_request['intent'] ?: 'not_set',
 		'answers'               => $search_intent,
-		'purpose'               => $val( 'scos_ca_purpose' ),
+		'purpose'               => $ca_request['purpose'] ?: 'not_set',
 			'commercial-end-target' => $commercial_end_target,
 			'metrics'               => $metrics,
 		],

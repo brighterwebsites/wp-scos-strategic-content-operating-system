@@ -3,6 +3,7 @@
  * Agentic — WebMCP tool definitions
  *
  * v1.0 | 2026-10-21
+ * v1.1 | 2026-11-30 — purpose / intent values in the tool descriptions are the v2 keys (#170).
  *
  * One source of truth for the tools exposed to browser agents. Both the
  * /mcp/ widget (WebMCP_Widget) and the native document.modelContext
@@ -45,11 +46,11 @@ class WebMCP_Tools {
 
 		$purpose = [
 			'type'        => 'string',
-			'description' => 'Optional. Filter by content type. Common values: service-page, pillar, case-study, supporting, authority-page, resource-guide.',
+			'description' => 'Optional. Filter by content type. Values: service, product, social-proof, about-brand, collection, conversion-tool, guide, answer, insight, policy, functional.',
 		];
 		$intent  = [
 			'type'        => 'string',
-			'description' => 'Optional. Filter by search intent. Common values: informational, commercial, transact_lead, trust.',
+			'description' => 'Optional. Filter by search intent. Values: informational, commercial, transactional, navigational.',
 		];
 
 		$tools = [

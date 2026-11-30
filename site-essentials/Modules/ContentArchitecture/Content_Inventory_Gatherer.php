@@ -10,6 +10,7 @@
  * v1.0 | 2026-06-06
  * v1.1 | 2026-07-17 — Strip HTML from scos_seo_tldr export (field now supports
  *                      bold/lists/links via wp_editor(); baseline reports expect plain text).
+ * v1.2 | 2026-11-30 — scos_ca_intent / scos_ca_purpose exported as v2 keys (#170).
  *
  * @package    SiteEssentials
  * @subpackage Modules\ContentArchitecture
@@ -223,9 +224,9 @@ class Content_Inventory_Gatherer {
 				'last_analyzed'                => $nn( $last_analyzed ),
 
 				// Content Architecture — Strategy
-				'scos_ca_intent'               => $is_bw ? null : $nn( get_post_meta( $pid, 'scos_ca_intent', true ) ),
+				'scos_ca_intent'               => $is_bw ? null : $nn( Meta_Fields::normalise( 'intent', (string) get_post_meta( $pid, 'scos_ca_intent', true ), (string) get_post_type( $pid ) ) ),
 				'scos_ca_intent_goal'          => $is_bw ? null : $nn( get_post_meta( $pid, 'scos_ca_intent_goal', true ) ),
-				'scos_ca_purpose'              => $is_bw ? null : $nn( get_post_meta( $pid, 'scos_ca_purpose', true ) ),
+				'scos_ca_purpose'              => $is_bw ? null : $nn( Meta_Fields::normalise( 'purpose', (string) get_post_meta( $pid, 'scos_ca_purpose', true ), (string) get_post_type( $pid ) ) ),
 				'scos_ca_maturity'             => $is_bw ? null : $nn( get_post_meta( $pid, 'scos_ca_maturity', true ) ),
 
 				// Content Architecture — Relationships

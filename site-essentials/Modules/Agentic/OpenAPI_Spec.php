@@ -4,6 +4,7 @@
  *
  * v1.1 | 2026-10-22
  *
+ * v1.6 | 2026-11-30 — purpose / intent enums and fallbacks are the v2 keys (#170).
  * v1.5 | 2026-11-25 — /enquiry/send is described for the site's delivery mode (#267).
  * v1.4 | 2026-10-25 — /content/{slug} returns stored Markdown for builder pages (format field).
  * v1.3 | 2026-10-25 — POST /enquiry/send, when agent-sent enquiries are on (#225).
@@ -479,7 +480,7 @@ class OpenAPI_Spec {
 			return array_values( array_filter( $keys, static fn( $k ) => '' !== $k ) );
 		}
 
-		return [ 'pillar', 'service-page', 'case-study', 'authority-page', 'supporting' ];
+		return [ 'service', 'product', 'social-proof', 'about-brand', 'collection', 'conversion-tool', 'guide', 'answer', 'insight', 'policy', 'functional' ];
 	}
 
 	/**
@@ -493,7 +494,7 @@ class OpenAPI_Spec {
 			return array_values( array_filter( $keys, static fn( $k ) => '' !== $k ) );
 		}
 
-		return [ 'informational', 'commercial', 'transactional', 'trust', 'navigational' ];
+		return [ 'informational', 'commercial', 'transactional', 'navigational' ];
 	}
 
 	// ── Schemas ───────────────────────────────────────────────────────────────

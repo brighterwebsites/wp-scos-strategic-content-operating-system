@@ -2,25 +2,26 @@
 /**
  * Content Architecture — CPT Default Intent & Purpose Assignment
  *
- * When a new FAQ, Project, or Review post is saved for the first time
- * (and the CA module is active), automatically sets `scos_ca_intent` and
- * `scos_ca_purpose` to sensible defaults so the post appears correctly in
- * the CA admin columns and reporting without the editor needing to fill them in.
+ * When a post of a mapped type is saved and its intent or purpose is empty,
+ * sets the default so the post appears correctly in the CA admin columns and
+ * reporting without the editor filling it in.
  *
- * Defaults (matching plan — see CLAUDE.md § 3 for slug reference):
- *   faq        → intent: informational_s (Info Solution)
- *                purpose: supporting     (Supporting Topic)
- *   projects   → intent: trust           (Authority Trust)
- *                purpose: case-study     (Success Story)
- *   bw_reviews → intent: trust           (Authority Trust)
- *                purpose: authority-page (Brand Authority)
+ * Defaults (v2 taxonomy, #170):
+ *   faq        → informational + answer
+ *   projects   → commercial    + social-proof
+ *   bw_reviews → commercial    + social-proof
+ *   bw_product → transactional + product
+ *   news       → informational + insight
  *
- * Logic: only writes when `scos_ca_intent` is empty — never overwrites a
- * value the editor has deliberately set. Runs after the Meta_Box save (10)
- * and Content_Analysis (25) so the intent/purpose values are available for
- * the same-save analysis run.
+ * Sites add their own post types with the `scos_ca_defaults` filter.
+ *
+ * Logic: intent and purpose are checked separately, and each is written only
+ * when empty, never over a value the editor has set. Runs after the Meta_Box
+ * save (10) and Content_Analysis (25).
  *
  * v1.0 | 2026-05-19
+ * v2.0 | 2026-11-30 — v2 values (#170); intent and purpose filled separately;
+ *                      bw_product and news added; `scos_ca_defaults` filter.
  *
  * @package    SiteEssentials
  * @subpackage Modules\ContentArchitecture
@@ -35,39 +36,24 @@ if ( ! defined( 'ABSPATH' ) ) {
 class CA_Defaults {
 
 	/**
-	 * Default intent + purpose per CPT post type slug.
-	 *
-	 * Values must be valid slugs from Meta_Fields::intent_options() and
-	 * Meta_Fields::purpose_options() — they are sent to GA4 / Airtable.
+	 * Default intent + purpose per post type. Values are v2 keys from
+	 * Meta_Fields::intent_options() / purpose_options().
 	 *
 	 * @var array<string, array{intent: string, purpose: string}>
 	 */
 	const DEFAULTS = [
-		// FAQ — every FAQ answers a question, supporting the pillar it belongs to.
-		'faq'       => [
-			'intent'  => 'informational_s',  // Info Solution
-			'purpose' => 'supporting',        // Supporting Topic
-		],
-		// Success Stories — proof-of-work content, builds trust via social proof.
-		'projects'  => [
-			'intent'  => 'trust',             // Authority Trust
-			'purpose' => 'case-study',        // Success Story
-		],
-		// Reviews — brand authority via verified customer voice.
-		'bw_reviews' => [
-			'intent'  => 'trust',             // Authority Trust
-			'purpose' => 'authority-page',    // Brand Authority
-		],
+		'faq'        => [ 'intent' => 'informational', 'purpose' => 'answer' ],
+		'projects'   => [ 'intent' => 'commercial',    'purpose' => 'social-proof' ],
+		'bw_reviews' => [ 'intent' => 'commercial',    'purpose' => 'social-proof' ],
+		'bw_product' => [ 'intent' => 'transactional', 'purpose' => 'product' ],
+		'news'       => [ 'intent' => 'informational', 'purpose' => 'insight' ],
 	];
 
 	/**
 	 * Register hooks.
 	 *
 	 * Priority 30 — after Meta_Box::save (10) and Content_Analysis::analyze (25).
-	 * This means the defaults land in the DB in time for any subsequent logic
-	 * that reads scos_ca_intent / scos_ca_purpose on the same request.
 	 *
-	 * @since 1.0.0
 	 * @return void
 	 */
 	public static function init(): void {
@@ -75,55 +61,61 @@ class CA_Defaults {
 	}
 
 	/**
-	 * Set intent + purpose defaults when they aren't already assigned.
+	 * Defaults per post type, after the `scos_ca_defaults` filter.
 	 *
-	 * Conditions for writing:
-	 *  1. Not an autosave or revision.
-	 *  2. Post status is not 'auto-draft' (only write once the post exists
-	 *     in a meaningful state — draft, pending, publish, etc.).
-	 *  3. Post type is in our DEFAULTS map.
-	 *  4. `scos_ca_intent` is currently empty (never overwrite an existing value).
+	 * @return array<string, array{intent: string, purpose: string}>
+	 */
+	public static function get_defaults(): array {
+		$defaults = apply_filters( 'scos_ca_defaults', self::DEFAULTS );
+		return is_array( $defaults ) ? $defaults : self::DEFAULTS;
+	}
+
+	/**
+	 * Default intent + purpose for one post type, or null when it has none.
 	 *
-	 * The current user can check is intentional omitted: when posts are
-	 * created programmatically (WP-CLI, MCP, REST API imports) we still want
-	 * the defaults written. The Meta_Box::save() handles capability checks for
-	 * UI-submitted forms; we only need the nonce skip to be safe for non-UI paths.
+	 * @param string $post_type Post type.
+	 * @return array{intent: string, purpose: string}|null
+	 */
+	public static function for_post_type( string $post_type ): ?array {
+		$defaults = self::get_defaults();
+		if ( empty( $defaults[ $post_type ] ) || ! is_array( $defaults[ $post_type ] ) ) {
+			return null;
+		}
+		return [
+			'intent'  => Meta_Fields::normalise( 'intent', (string) ( $defaults[ $post_type ]['intent'] ?? '' ), $post_type ),
+			'purpose' => Meta_Fields::normalise( 'purpose', (string) ( $defaults[ $post_type ]['purpose'] ?? '' ), $post_type ),
+		];
+	}
+
+	/**
+	 * Fill intent and purpose from the defaults when either is empty.
 	 *
-	 * @since 1.0.0
+	 * No capability check: posts created by WP-CLI, MCP or REST imports get
+	 * the defaults too. Meta_Box::save() checks capability for the UI.
+	 *
 	 * @param int      $post_id Post ID.
 	 * @param \WP_Post $post    Post object.
 	 * @param bool     $update  True when updating an existing post.
 	 * @return void
 	 */
 	public static function maybe_set_defaults( int $post_id, \WP_Post $post, bool $update ): void {
-		// Skip autosaves and revisions.
 		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
 			return;
 		}
-		if ( wp_is_post_revision( $post_id ) ) {
+		if ( wp_is_post_revision( $post_id ) || 'auto-draft' === $post->post_status ) {
 			return;
 		}
 
-		// Don't write to auto-draft placeholders created by the block editor
-		// before the user has even entered content.
-		if ( 'auto-draft' === $post->post_status ) {
+		$defaults = self::for_post_type( $post->post_type );
+		if ( null === $defaults ) {
 			return;
 		}
 
-		// Only act on the CPT types we have defaults for.
-		if ( ! array_key_exists( $post->post_type, self::DEFAULTS ) ) {
-			return;
+		foreach ( [ 'intent', 'purpose' ] as $field ) {
+			$key = 'scos_ca_' . $field;
+			if ( '' === (string) get_post_meta( $post_id, $key, true ) && '' !== $defaults[ $field ] ) {
+				update_post_meta( $post_id, $key, $defaults[ $field ] );
+			}
 		}
-
-		// Never overwrite a value the editor has already set.
-		$existing_intent = get_post_meta( $post_id, 'scos_ca_intent', true );
-		if ( '' !== (string) $existing_intent ) {
-			return;
-		}
-
-		$defaults = self::DEFAULTS[ $post->post_type ];
-
-		update_post_meta( $post_id, 'scos_ca_intent',  $defaults['intent'] );
-		update_post_meta( $post_id, 'scos_ca_purpose', $defaults['purpose'] );
 	}
 }

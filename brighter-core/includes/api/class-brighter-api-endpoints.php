@@ -12,6 +12,7 @@
  *                      taxonomies (legacy altc_* taxonomies as fallback). bw_* meta reads removed;
  *                      the bw_ → scos_ migration is complete. Adds service_pathway + intent_goal
  *                      to altc_content_data; drops notes (no SCOS equivalent).
+ * v1.2 | 2026-11-30 — intent / purpose returned as v2 keys (#170), via Meta_Fields::get_for_post().
  */
 
 if (!defined('ABSPATH')) exit;
@@ -555,8 +556,9 @@ class Brighter_API_Endpoints {
         // GATHER CONTENT STRATEGY DATA
         // ============================================
 
-        $intent   = get_post_meta($post_id, 'scos_ca_intent', true) ?: 'not_set';
-        $purpose  = get_post_meta($post_id, 'scos_ca_purpose', true) ?: 'not_set';
+        $ca       = $this->get_ca_values($post_id);
+        $intent   = $ca['intent'] ?: 'not_set';
+        $purpose  = $ca['purpose'] ?: 'not_set';
         $maturity = get_post_meta($post_id, 'scos_ca_maturity', true) ?: 'not_set';
 
         // Content Plan — the CA "Planned Action" field (legacy content_plan meta)
@@ -571,9 +573,9 @@ class Brighter_API_Endpoints {
         $pillar = null;
 
         if ($pillar_id) {
-            $pillar_purpose = get_post_meta($pillar_id, 'scos_ca_purpose', true);
+            $pillar_purpose = $this->get_ca_values($pillar_id)['purpose'];
             $pillar_name = get_the_title($pillar_id);
-            $pillar_type = ($pillar_purpose === 'service-page') ? 'service' : 'pillar';
+            $pillar_type = ($pillar_purpose === 'service') ? 'service' : 'pillar';
 
             $pillar = array(
                 'id' => $pillar_id,
@@ -895,14 +897,12 @@ class Brighter_API_Endpoints {
         }
 
         // Content strategy fields
-        $intent = get_post_meta($post_id, 'scos_ca_intent', true);
-        if ($intent) {
-            $data['intent'] = $intent;
+        $ca = $this->get_ca_values($post_id);
+        if ($ca['intent']) {
+            $data['intent'] = $ca['intent'];
         }
-
-        $purpose = get_post_meta($post_id, 'scos_ca_purpose', true);
-        if ($purpose) {
-            $data['purpose'] = $purpose;
+        if ($ca['purpose']) {
+            $data['purpose'] = $ca['purpose'];
         }
 
         $intent_goal = $this->get_intent_goal($post_id);
@@ -936,6 +936,22 @@ class Brighter_API_Endpoints {
         }
 
         return $data;
+    }
+
+    /**
+     * Intent and purpose of a post as v2 keys (#170). Empty strings when unset.
+     *
+     * @param int $post_id Post ID
+     * @return array{intent: string, purpose: string}
+     */
+    private function get_ca_values($post_id) {
+        if (class_exists('SiteEssentials\Modules\ContentArchitecture\Meta_Fields')) {
+            return \SiteEssentials\Modules\ContentArchitecture\Meta_Fields::get_for_post((int) $post_id);
+        }
+        return array(
+            'intent'  => (string) get_post_meta($post_id, 'scos_ca_intent', true),
+            'purpose' => (string) get_post_meta($post_id, 'scos_ca_purpose', true),
+        );
     }
 
     /**

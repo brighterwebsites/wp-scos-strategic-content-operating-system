@@ -7,6 +7,8 @@
  * - Quick Edit: pre-populated dropdowns + progress checkboxes
  * - Bulk Edit: "No Change" default, progress replace-if-any-checked
  * - Filters: Topic taxonomy + Purpose meta
+ * - Click-to-edit cells (Core\Inline_Edit): Cluster, Topic, Intent, Purpose, Pathway
+ * - Sorting: Cluster, Topic (term name), Intent, Purpose, Next Step, Index (meta value)
  *
  * @package    SiteEssentials
  * @subpackage Modules\ContentArchitecture
@@ -21,9 +23,16 @@
  * v1.5 | 2026-11-30 — v2 intent/purpose (#170): values normalised on read, Purpose
  *                     filter matches old values too, Service Pathway uses the
  *                     shared Meta_Fields::service_pathway_posts() list.
+ * v1.6 | 2026-11-30 — #116: click-to-edit cells for Cluster, Topic, Intent, Purpose
+ *                     and Pathway via Core\Inline_Edit. Cluster and Topic sort by
+ *                     term name. Sorting now actually works for Intent, Purpose,
+ *                     Next Step and Index (the orderby was never handled); posts
+ *                     with no value sort last.
  */
 
 namespace SiteEssentials\Modules\ContentArchitecture;
+
+use SiteEssentials\Core\Inline_Edit;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -32,6 +41,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Admin_Columns {
 
 	/** Column IDs managed by this class (used for default_hidden). */
+	/**
+	 * Sortable columns: orderby value => what to sort on. Posts with no value sort last.
+	 */
+	const SORTS = [
+		'scos_ca_cluster'      => [ 'taxonomy' => 'scos_content_cluster' ],
+		'scos_ca_topic'        => [ 'taxonomy' => 'scos_topic' ],
+		'scos_ca_intent'       => [ 'meta' => 'scos_ca_intent' ],
+		'scos_ca_purpose'      => [ 'meta' => 'scos_ca_purpose' ],
+		'scos_ca_next_step'    => [ 'meta' => 'scos_ca_next_step' ],
+		'scos_ca_index_status' => [ 'meta' => 'scos_ca_index_status' ],
+	];
+
 	const COLUMN_IDS = [
 		'scos_ca_cluster',
 		'scos_ca_topic',
@@ -66,6 +87,76 @@ class Admin_Columns {
 		add_action( 'bulk_edit_custom_box',   [ __CLASS__, 'bulk_edit_box' ], 10, 2 );
 		add_action( 'restrict_manage_posts',  [ __CLASS__, 'filter_dropdowns' ] );
 		add_filter( 'parse_query',            [ __CLASS__, 'filter_query' ] );
+		add_filter( 'posts_clauses',          [ __CLASS__, 'sort_clauses' ], 10, 2 );
+		self::register_inline_fields();
+	}
+
+	/**
+	 * Click-to-edit cells. Runs on admin_init, which also fires for admin-ajax saves.
+	 */
+	private static function register_inline_fields() {
+		$types  = [ Taxonomies::class, 'get_post_types' ];
+		$render = [ __CLASS__, 'render_cell' ];
+
+		Inline_Edit::register_field( 'scos_ca_cluster', [
+			'taxonomy'   => 'scos_content_cluster',
+			'post_types' => $types,
+			'render'     => $render,
+			'qe_sync'    => [ 'id' => 'scos-col-data-%d', 'json' => 'cluster', 'int' => true ],
+		] );
+		Inline_Edit::register_field( 'scos_ca_topic', [
+			'taxonomy'   => 'scos_topic',
+			'post_types' => $types,
+			'render'     => $render,
+			'qe_sync'    => [ 'id' => 'scos-col-data-%d', 'json' => 'topic', 'int' => true ],
+		] );
+		Inline_Edit::register_field( 'scos_ca_intent', [
+			'meta_key'   => 'scos_ca_intent',
+			'post_types' => $types,
+			'options'    => [ Meta_Fields::class, 'intent_options' ],
+			'get'        => static function ( $post_id ) {
+				return Meta_Fields::normalise( 'intent', (string) get_post_meta( $post_id, 'scos_ca_intent', true ), (string) get_post_type( $post_id ) );
+			},
+			'render'     => $render,
+			'qe_sync'    => [ 'id' => 'scos-col-data-%d', 'json' => 'intent' ],
+		] );
+		Inline_Edit::register_field( 'scos_ca_purpose', [
+			'meta_key'   => 'scos_ca_purpose',
+			'post_types' => $types,
+			'options'    => [ Meta_Fields::class, 'purpose_options' ],
+			'get'        => static function ( $post_id ) {
+				return Meta_Fields::normalise( 'purpose', (string) get_post_meta( $post_id, 'scos_ca_purpose', true ), (string) get_post_type( $post_id ) );
+			},
+			'render'     => $render,
+			'qe_sync'    => [ 'id' => 'scos-col-data-%d', 'json' => 'purpose' ],
+		] );
+		Inline_Edit::register_field( 'scos_ca_pathway', [
+			'meta_key'   => 'scos_ca_service_pathway_id',
+			'post_types' => $types,
+			'options'    => [ __CLASS__, 'pathway_options' ],
+			'get'        => static function ( $post_id ) {
+				return (string) (int) get_post_meta( $post_id, 'scos_ca_service_pathway_id', true );
+			},
+			'render'     => $render,
+			'qe_sync'    => [ 'id' => 'scos-col-data-%d', 'json' => 'pathway', 'int' => true ],
+		] );
+	}
+
+	/**
+	 * Service Pathway choices: the same list Quick Edit and the meta box use.
+	 *
+	 * @return array post ID => title, 0 => none
+	 */
+	public static function pathway_options() {
+		static $opts = null;
+		if ( null === $opts ) {
+			$opts  = [ 0 => __( '— None —', 'site-essentials' ) ];
+			$posts = array_merge( [], ...array_values( Meta_Fields::service_pathway_posts( array_values( get_post_types( [ 'public' => true ], 'names' ) ) ) ) );
+			foreach ( $posts as $p ) {
+				$opts[ (int) $p->ID ] = get_the_title( $p );
+			}
+		}
+		return $opts;
 	}
 
 	// =========================================================================
@@ -104,6 +195,8 @@ class Admin_Columns {
 	}
 
 	public static function sortable_columns( $columns ) {
+		$columns['scos_ca_cluster']   = 'scos_ca_cluster';
+		$columns['scos_ca_topic']     = 'scos_ca_topic';
 		$columns['scos_ca_intent']    = 'scos_ca_intent';
 		$columns['scos_ca_purpose']   = 'scos_ca_purpose';
 		$columns['scos_ca_next_step'] = 'scos_ca_next_step';
@@ -116,6 +209,21 @@ class Admin_Columns {
 	// =========================================================================
 
 	public static function render_column( $column, $post_id ) {
+		if ( in_array( $column, [ 'scos_ca_cluster', 'scos_ca_topic', 'scos_ca_intent', 'scos_ca_purpose', 'scos_ca_pathway' ], true ) ) {
+			Inline_Edit::render_cell( $column, $post_id );
+			return;
+		}
+		self::render_cell( $column, $post_id );
+	}
+
+	/**
+	 * Cell content only. Inline_Edit wraps it for editable columns and calls it
+	 * again to re-render a cell after a save.
+	 *
+	 * @param string $column  Column ID.
+	 * @param int    $post_id Post ID.
+	 */
+	public static function render_cell( $column, $post_id ) {
 		switch ( $column ) {
 
 			case 'scos_ca_cluster':
@@ -790,6 +898,56 @@ class Admin_Columns {
 			];
 			$query->set( 'meta_query', $meta_query );
 		}
+	}
+
+	// =========================================================================
+	// Sorting
+	// =========================================================================
+
+	/**
+	 * Order the list by a term name or meta value, with empty values last.
+	 * LEFT JOINs so posts without a value stay in the list.
+	 *
+	 * @param array     $clauses Query clauses.
+	 * @param \WP_Query $query   The query.
+	 * @return array
+	 */
+	public static function sort_clauses( $clauses, $query ) {
+		global $pagenow, $wpdb;
+		if ( 'edit.php' !== $pagenow || ! $query->is_main_query() ) {
+			return $clauses;
+		}
+		$orderby = $query->get( 'orderby' );
+		if ( ! is_string( $orderby ) || ! isset( self::SORTS[ $orderby ] ) ) {
+			return $clauses;
+		}
+		$sort  = self::SORTS[ $orderby ];
+		$order = 'DESC' === strtoupper( (string) $query->get( 'order' ) ) ? 'DESC' : 'ASC';
+
+		if ( isset( $sort['taxonomy'] ) ) {
+			$clauses['join'] .= $wpdb->prepare(
+				" LEFT JOIN (
+					SELECT tr.object_id, MIN(t.name) AS sort_value
+					FROM {$wpdb->term_relationships} tr
+					INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = %s
+					INNER JOIN {$wpdb->terms} t ON t.term_id = tt.term_id
+					GROUP BY tr.object_id
+				) scos_sort ON scos_sort.object_id = {$wpdb->posts}.ID",
+				$sort['taxonomy']
+			);
+		} else {
+			$clauses['join'] .= $wpdb->prepare(
+				" LEFT JOIN (
+					SELECT post_id AS object_id, MAX(meta_value) AS sort_value
+					FROM {$wpdb->postmeta}
+					WHERE meta_key = %s AND meta_value <> ''
+					GROUP BY post_id
+				) scos_sort ON scos_sort.object_id = {$wpdb->posts}.ID",
+				$sort['meta']
+			);
+		}
+		$clauses['orderby'] = "scos_sort.sort_value IS NULL, scos_sort.sort_value {$order}, {$wpdb->posts}.post_date DESC";
+		return $clauses;
 	}
 
 	// =========================================================================

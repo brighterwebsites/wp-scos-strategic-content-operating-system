@@ -25,9 +25,13 @@
  *                     (scos_seo_qe_loaded = post ID). Stops one post's meta being
  *                     copied onto another, or wiped when pre-population fails.
  * v1.2 | 2026-10-18 — Target Query column (visible by default) and Quick Edit field.
+ * v1.3 | 2026-11-30 — #116: click-to-edit cells for Target Query, SEO Title and
+ *                     SEO Desc via Core\Inline_Edit.
  */
 
 namespace SiteEssentials\Modules\SeoMeta;
+
+use SiteEssentials\Core\Inline_Edit;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -58,6 +62,38 @@ class Admin_Columns {
 		}
 		add_filter( 'default_hidden_columns', [ __CLASS__, 'default_hidden' ], 10, 2 );
 		add_action( 'quick_edit_custom_box',  [ __CLASS__, 'quick_edit_box' ], 10, 2 );
+		self::register_inline_fields();
+	}
+
+	/**
+	 * Click-to-edit cells. Runs on admin_init, which also fires for admin-ajax saves.
+	 * The SEO Title cell carries the Quick Edit data container, so the other two
+	 * patch its attributes after a save.
+	 */
+	private static function register_inline_fields() {
+		$types  = [ Meta_Fields::class, 'get_post_types' ];
+		$render = [ __CLASS__, 'render_cell' ];
+
+		Inline_Edit::register_field( 'scos_seo_target_query', [
+			'type'       => 'text',
+			'meta_key'   => 'scos_seo_target_query',
+			'post_types' => $types,
+			'render'     => $render,
+			'qe_sync'    => [ 'id' => 'scos-seo-data-%d', 'attr' => 'data-query' ],
+		] );
+		Inline_Edit::register_field( 'scos_seo_title', [
+			'type'       => 'text',
+			'meta_key'   => 'scos_seo_title',
+			'post_types' => $types,
+			'render'     => $render,
+		] );
+		Inline_Edit::register_field( 'scos_seo_desc', [
+			'type'       => 'textarea',
+			'meta_key'   => 'scos_seo_description',
+			'post_types' => $types,
+			'render'     => $render,
+			'qe_sync'    => [ 'id' => 'scos-seo-data-%d', 'attr' => 'data-desc' ],
+		] );
 	}
 
 	// =========================================================================
@@ -90,6 +126,18 @@ class Admin_Columns {
 	// =========================================================================
 
 	public static function render_column( $column, $post_id ) {
+		if ( in_array( $column, [ 'scos_seo_target_query', 'scos_seo_title', 'scos_seo_desc' ], true ) ) {
+			Inline_Edit::render_cell( $column, $post_id );
+		}
+	}
+
+	/**
+	 * Cell content only. Inline_Edit wraps it and calls it again after a save.
+	 *
+	 * @param string $column  Column ID.
+	 * @param int    $post_id Post ID.
+	 */
+	public static function render_cell( $column, $post_id ) {
 		switch ( $column ) {
 
 			case 'scos_seo_title':

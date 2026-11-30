@@ -3,6 +3,8 @@
  * Agentic — Breakdance form action "SCOS: Save lead"
  *
  * v1.0 | 2026-11-24
+ * v1.1 | 2026-11-30 — A link lead records the MCP session that prepared it
+ *                      (context mcp_session) and points the call log at it (#322).
  *
  * Ticking this action on a Breakdance form is what makes that form's
  * submissions count as leads (#269): an enquiry or quote form gets it, a
@@ -58,11 +60,12 @@ class Lead_Form_Action extends \Breakdance\Forms\Actions\Action {
 		try {
 			$raw     = (array) ( $extra['fields'] ?? [] );
 			$channel = 'link' === ( $raw[ self::MARKER ] ?? '' ) ? 'link' : 'form';
+			$session = 'link' === $channel ? Agent_Call_Log::clean_session( $raw[ Lead_Store::LINK_SESSION ] ?? '' ) : '';
 
 			$fields = [];
 			foreach ( (array) $form as $field ) {
 				$id = (string) ( $field['advanced']['id'] ?? '' );
-				if ( '' === $id || self::MARKER === $id ) {
+				if ( '' === $id || self::MARKER === $id || Lead_Store::LINK_SESSION === $id ) {
 					continue;
 				}
 				$fields[] = [
@@ -80,10 +83,13 @@ class Lead_Form_Action extends \Breakdance\Forms\Actions\Action {
 				'post_id' => (int) ( $extra['postId'] ?? 0 ),
 				'form_id' => (int) ( $extra['formId'] ?? 0 ),
 				'fields'  => $fields,
+				'context' => '' !== $session ? [ 'mcp_session' => $session ] : [],
 			] );
 
 			if ( is_wp_error( $ref ) ) {
 				error_log( 'SCOS leads: form submission not saved: ' . $ref->get_error_message() );
+			} elseif ( '' !== $session ) {
+				Agent_Call_Log::attach_lead( $session, $ref, 'prepare_enquiry_link' );
 			}
 		} catch ( \Throwable $e ) {
 			error_log( 'SCOS leads: form submission not saved: ' . $e->getMessage() );

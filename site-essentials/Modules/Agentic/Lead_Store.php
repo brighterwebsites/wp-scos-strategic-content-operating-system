@@ -5,6 +5,8 @@
  * v1.0 | 2026-11-24
  * v1.1 | 2026-11-25 — insert() takes a ref made beforehand (new_ref()); unverified
  *                      leads expire hourly after the confirmation window (#267).
+ * v1.2 | 2026-11-30 — LINK_SESSION: the MCP session behind a pre-filled link (#322);
+ *                      now() is public for Agent_Call_Log.
  *
  * WHAT THIS IS FOR
  * ----------------
@@ -67,6 +69,9 @@ class Lead_Store {
 
 	/** Hidden field Enquiry_Prefill adds to a form opened from an agent's link. */
 	const LINK_MARKER = 'scos_lead_channel';
+
+	/** Hidden field carrying the MCP session that prepared the link (Agent_Call_Log). */
+	const LINK_SESSION = 'scos_lead_session';
 
 	const STATUSES = [ 'unverified', 'verified', 'expired' ];
 	const CHANNELS = [ 'agent', 'link', 'form' ];
@@ -585,7 +590,7 @@ class Lead_Store {
 		return $contact;
 	}
 
-	private static function now(): string {
+	public static function now(): string {
 		return gmdate( 'Y-m-d H:i:s' ) . sprintf( '.%06d', (int) ( fmod( microtime( true ), 1 ) * 1000000 ) );
 	}
 

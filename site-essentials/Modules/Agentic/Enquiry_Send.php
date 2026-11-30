@@ -11,6 +11,8 @@
  * v2.0 | 2026-11-25 — Delivery mode (#267): confirm_first (as before) or
  *                      deliver_first, where the business gets it at once,
  *                      marked unverified, and the person's click verifies it.
+ * v2.1 | 2026-11-30 — An MCP send keeps its session: the lead's context has
+ *                      mcp_session and the call log row gets the lead ref (#322).
  *
  * WHAT THIS IS FOR
  * ----------------
@@ -181,6 +183,7 @@ class Enquiry_Send {
 			'agent'   => mb_substr( sanitize_text_field( $agent ), 0, 60 ),
 			'channel' => $channel,
 			'created' => time(),
+			'session' => self::CHANNEL_MCP === $channel ? Agent_Call_Log::current_session() : '',
 		];
 
 		if ( self::DELIVER_FIRST === self::delivery_mode() ) {
@@ -504,6 +507,12 @@ class Enquiry_Send {
 			];
 		}
 
+		$session = Agent_Call_Log::clean_session( $pending['session'] ?? '' );
+		$context = [ 'delivery' => empty( $pending['delivered'] ) ? self::CONFIRM_FIRST : self::DELIVER_FIRST ];
+		if ( '' !== $session ) {
+			$context['mcp_session'] = $session;
+		}
+
 		$ref = Lead_Store::insert( [
 			'ref'     => (string) ( $pending['ref'] ?? '' ),
 			'channel' => 'agent',
@@ -513,10 +522,14 @@ class Enquiry_Send {
 			'post_id' => (int) ( $target['post_id'] ?? 0 ),
 			'form_id' => (int) ( $target['form_id'] ?? 0 ),
 			'fields'  => $list,
-			'context' => [ 'delivery' => empty( $pending['delivered'] ) ? self::CONFIRM_FIRST : self::DELIVER_FIRST ],
+			'context' => $context,
 		] );
 		if ( is_wp_error( $ref ) ) {
 			error_log( 'SCOS enquiry send: lead not recorded: ' . $ref->get_error_message() );
+		} elseif ( '' !== $session ) {
+			// confirm_first: the call row was written long ago. deliver_first: the
+			// row isn't written yet, and Agent_Call_Log takes the ref from the reply.
+			Agent_Call_Log::attach_lead( $session, $ref, 'send_enquiry' );
 		}
 	}
 

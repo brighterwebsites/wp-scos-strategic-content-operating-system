@@ -7,6 +7,9 @@
  *                      leads expire hourly after the confirmation window (#267).
  * v1.2 | 2026-11-30 — LINK_SESSION: the MCP session behind a pre-filled link (#322);
  *                      now() is public for Agent_Call_Log.
+ * v1.3 | 2026-11-30 — Status submitted for form and link leads: nobody checked the
+ *                      email, so they are no longer "verified" (#340). DB version 2
+ *                      moves existing form / link rows from verified to submitted.
  *
  * WHAT THIS IS FOR
  * ----------------
@@ -30,9 +33,13 @@
  *   link   The person sent the form after opening an agent's pre-filled link.
  *   form   The person typed it into the form.
  * link and form are written by the Breakdance action "SCOS: Save lead"
- * (Lead_Form_Action), on the forms that have it ticked.
+ * (Lead_Form_Action), on the forms that have it ticked, as submitted.
  *
- * status only ever describes verification: unverified, verified, expired.
+ * status only ever describes whether the email address was checked:
+ *   submitted   typed into a form. Not checked: anyone can type any address.
+ *   unverified  sent by an agent, waiting for the person's confirmation click.
+ *   verified    the person confirmed by email. verified_at is set only here.
+ *   expired     an agent lead never confirmed within the window.
  * Every write sets updated_at, so a CRM that pulls with ?since= sees a lead
  * again when its status changes.
  *
@@ -54,7 +61,7 @@ defined( 'ABSPATH' ) || exit;
 
 class Lead_Store {
 
-	const DB_VERSION        = '1';
+	const DB_VERSION        = '2';
 	const OPTION_DB_VERSION = 'site_essentials_leads_db_version';
 	const OPTION_RETENTION  = 'scos_agentic_lead_retention_days';
 	const RETENTION_DEFAULT = 90;
@@ -73,7 +80,7 @@ class Lead_Store {
 	/** Hidden field carrying the MCP session that prepared the link (Agent_Call_Log). */
 	const LINK_SESSION = 'scos_lead_session';
 
-	const STATUSES = [ 'unverified', 'verified', 'expired' ];
+	const STATUSES = [ 'submitted', 'unverified', 'verified', 'expired' ];
 	const CHANNELS = [ 'agent', 'link', 'form' ];
 
 	/** Field types never stored: they hold no lead data, or data we must not keep. */
@@ -82,8 +89,12 @@ class Lead_Store {
 	// ── Boot ─────────────────────────────────────────────────────────────────
 
 	public static function init(): void {
-		if ( self::DB_VERSION !== get_option( self::OPTION_DB_VERSION ) ) {
+		$installed = (string) get_option( self::OPTION_DB_VERSION );
+		if ( self::DB_VERSION !== $installed ) {
 			self::install();
+			if ( '1' === $installed ) {
+				self::migrate_submitted();
+			}
 		}
 
 		add_action( self::PRUNE_HOOK, [ __CLASS__, 'prune' ] );
@@ -198,6 +209,19 @@ class Lead_Store {
 		update_option( self::OPTION_DB_VERSION, self::DB_VERSION );
 	}
 
+	/**
+	 * DB version 2 (#340): form and link leads written before it say verified,
+	 * with verified_at = created_at. Nobody checked them: make them submitted.
+	 * Bumps updated_at, so a CRM pulling the feed sees the change.
+	 *
+	 * @return int Rows changed.
+	 */
+	public static function migrate_submitted(): int {
+		global $wpdb;
+		$table = self::table();
+		return (int) $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = 'submitted', verified_at = NULL, updated_at = %s WHERE channel IN ('form', 'link') AND status = 'verified'", self::now() ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
 	public static function retention_days(): int {
 		$days = absint( get_option( self::OPTION_RETENTION, self::RETENTION_DEFAULT ) );
 		return $days > 0 ? $days : self::RETENTION_DEFAULT;
@@ -212,7 +236,7 @@ class Lead_Store {
 	 *     @type string $channel agent | link | form.
 	 *     @type string $ref     Optional: a ref from new_ref(), when it must be known
 	 *                           before the row is written (it goes in the email).
-	 *     @type string $status  unverified | verified. Default verified.
+	 *     @type string $status  submitted | unverified | verified. Default verified.
 	 *     @type string $source  Detail within the channel (rest, mcp, breakdance).
 	 *     @type string $agent   The assistant's name.
 	 *     @type int    $post_id The post the form is on.

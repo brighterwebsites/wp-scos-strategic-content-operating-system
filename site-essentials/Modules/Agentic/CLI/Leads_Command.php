@@ -34,7 +34,7 @@ class Leads_Command extends WP_CLI_Command {
 	 * : 1-500. Default 100.
 	 *
 	 * [--status=<status>]
-	 * : unverified, verified or expired.
+	 * : submitted, unverified, verified or expired.
 	 *
 	 * [--channel=<channel>]
 	 * : agent, link or form.

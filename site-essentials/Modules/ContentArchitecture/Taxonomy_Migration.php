@@ -21,6 +21,8 @@
  *     rollback() can restore it.
  *
  * v1.0 | 2026-11-30
+ * v1.1 | 2026-11-30 — Reports go to scos-reports/ beside the web root (mode 700/600), not
+ *                      uploads: LiteSpeed ignores .htaccess deny, so uploads/scos-reports was public.
  *
  * @package    SiteEssentials
  * @subpackage Modules\ContentArchitecture
@@ -270,7 +272,7 @@ class Taxonomy_Migration {
 	}
 
 	/**
-	 * Write rows to a CSV in uploads/scos-reports (web access denied).
+	 * Write rows to a CSV in scos-reports/ beside the web root.
 	 *
 	 * @param array  $rows Rows.
 	 * @param string $kind dry-run | executed | rollback.
@@ -294,6 +296,7 @@ class Taxonomy_Migration {
 			}, $cols ) );
 		}
 		fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+		@chmod( $file, 0600 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
 		return $file;
 	}
 
@@ -363,25 +366,25 @@ class Taxonomy_Migration {
 	}
 
 	/**
-	 * uploads/scos-reports, created with web access denied.
+	 * Where reports are written: scos-reports/ beside the web root (e.g.
+	 * /home/<domain>/scos-reports), never inside it. LiteSpeed ignores
+	 * .htaccess "Require all denied", so anything under uploads is public.
+	 * Filter: scos_reports_dir (absolute path; must be outside ABSPATH).
 	 *
 	 * @return string|\WP_Error
 	 */
 	private static function report_dir() {
-		$uploads = wp_upload_dir( null, false );
-		if ( ! empty( $uploads['error'] ) ) {
-			return new \WP_Error( 'scos_uploads', (string) $uploads['error'] );
+		$root = untrailingslashit( wp_normalize_path( ABSPATH ) );
+		$dir  = (string) apply_filters( 'scos_reports_dir', dirname( $root ) . '/' . self::REPORT_DIR );
+		$dir  = untrailingslashit( wp_normalize_path( $dir ) );
+
+		if ( '' === $dir || 0 === strpos( $dir . '/', $root . '/' ) ) {
+			return new \WP_Error( 'scos_reports_dir', 'Report directory must be outside the web root: ' . $dir );
 		}
-		$dir = trailingslashit( $uploads['basedir'] ) . self::REPORT_DIR;
-		if ( ! wp_mkdir_p( $dir ) ) {
-			return new \WP_Error( 'scos_uploads', 'Could not create ' . $dir );
+		if ( ! is_dir( $dir ) && ! wp_mkdir_p( $dir ) ) {
+			return new \WP_Error( 'scos_reports_dir', 'Could not create ' . $dir . '. Set the scos_reports_dir filter to a writable path outside the web root.' );
 		}
-		if ( ! file_exists( $dir . '/index.php' ) ) {
-			file_put_contents( $dir . '/index.php', "<?php\n// Silence is golden.\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-		}
-		if ( ! file_exists( $dir . '/.htaccess' ) ) {
-			file_put_contents( $dir . '/.htaccess', "Require all denied\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-		}
+		@chmod( $dir, 0700 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
 		return $dir;
 	}
 }

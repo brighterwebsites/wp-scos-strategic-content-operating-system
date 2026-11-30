@@ -13,6 +13,9 @@
  *                      marked unverified, and the person's click verifies it.
  * v2.1 | 2026-11-30 — An MCP send keeps its session: the lead's context has
  *                      mcp_session and the call log row gets the lead ref (#322).
+ * v2.3 | 2026-11-30 — Hitting the per-email limit returns scos_enquiry_already_sent
+ *                      (429, retry_after): the enquiry already reached us, so don't
+ *                      resend it or fall back to the link. IP / site limits unchanged.
  * v2.2 | 2026-11-30 — Extra questions (scos_enquiry_extra_fields) reach the
  *                      business inside the message; the lead keeps them as fields.
  *
@@ -728,6 +731,9 @@ class Enquiry_Send {
 		foreach ( $buckets as $kind => $key ) {
 			$hits = get_transient( $key );
 			if ( is_array( $hits ) && $hits['n'] >= $limits[ $kind ][0] ) {
+				if ( 'email' === $kind ) {
+					return self::already_sent_error( max( 60, (int) $hits['until'] - time() ) );
+				}
 				return new \WP_Error( 'scos_enquiry_rate_limited', __( 'Too many enquiries have been prepared recently. Give the person the pre-filled link from /enquiry/link instead.', 'site-essentials' ), [ 'status' => 429 ] );
 			}
 		}
@@ -738,6 +744,24 @@ class Enquiry_Send {
 			set_transient( $key, $hits, max( 1, $hits['until'] - time() ) );
 		}
 		return true;
+	}
+
+	/**
+	 * The person's email address has used up its sends for now. Most often
+	 * the agent (or a second chat) is sending the same enquiry again, so say
+	 * plainly that it got through and must not be resent, by any route.
+	 */
+	private static function already_sent_error( int $retry_after ): \WP_Error {
+		$hours = max( 1, (int) ceil( $retry_after / HOUR_IN_SECONDS ) );
+		$msg   = self::DELIVER_FIRST === self::delivery_mode()
+			? __( 'An enquiry from this email address already reached the business recently. Don\'t send it again, and don\'t give the person a link to send it again: tell them it is on its way, and to reply to the business\'s email if they want to add anything.', 'site-essentials' )
+			: __( 'Enquiries from this email address were already sent for confirmation recently. Don\'t send it again, and don\'t give the person a link to send it again: tell them to open the confirmation email we sent them.', 'site-essentials' );
+		$msg  .= ' ' . sprintf(
+			/* translators: %d: hours */
+			_n( 'A different enquiry from this address can be sent in about %d hour.', 'A different enquiry from this address can be sent in about %d hours.', $hours, 'site-essentials' ),
+			$hours
+		);
+		return new \WP_Error( 'scos_enquiry_already_sent', $msg, [ 'status' => 429, 'retry_after' => $retry_after ] );
 	}
 
 	private static function source_note( string $agent ): string {

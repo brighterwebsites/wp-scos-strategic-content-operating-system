@@ -5,6 +5,7 @@
  * v1.1 | 2026-10-22
  *
  * v1.3 | 2026-10-25 — enquiry-handoff skill: send it, confirmed by email, when that's on (#225).
+ * v1.6 | 2026-11-30 — enquiry-handoff: on 429 scos_enquiry_already_sent, don't resend or fall back to the link.
  * v1.5 | 2026-11-30 — content-api skill lists the v2 purpose / intent values (#170).
  * v1.4 | 2026-11-25 — enquiry-handoff skill matches the delivery mode (#267).
  * v1.2 | 2026-10-25 — enquiry-handoff skill: build the link without POST.
@@ -429,7 +430,8 @@ the business's own form already filled in. They check it and press send.";
 				. ( $first
 					? "3. Tell them what `next` says: it has gone to the business, marked unconfirmed, and we have emailed them a link to confirm it came from them. Give them the `reference`.\n"
 					: "3. Tell them what `next` says: we have emailed them a link, and nothing is sent until they open it and press Send.\n" )
-				. "4. On `429` or `502`, fall back to the pre-filled link.\n\n"
+				. "4. On `429` with `scos_enquiry_already_sent`, it already got through: don't send it again or give them the link. Tell them it is on its way.\n"
+				. "5. On any other `429`, or a `502`, fall back to the pre-filled link.\n\n"
 				. "Never tick newsletter or consent boxes for them: those are dropped.\n"
 			: '';
 

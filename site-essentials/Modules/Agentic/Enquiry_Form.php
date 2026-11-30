@@ -22,6 +22,9 @@
  *                      and the public schema tells agents the expected format.
  * v1.6 | 2026-11-30 — build_link() can carry the MCP session (scos_session) so a
  *                      form sent from the link is attributed to it (#322).
+ * v1.7 | 2026-11-30 — scos_enquiry_extra_fields: a site plugin can add questions
+ *                      beyond the form's own fields. Their answers are folded
+ *                      into the message (fold_extras()); the lead keeps them.
  *
  * WHAT THIS IS FOR
  * ----------------
@@ -59,6 +62,20 @@
  * so names and emails stay out of access logs, cache keys and analytics.
  * Enquiry_Prefill reads it on the page and clears it.
  *
+ * EXTRA QUESTIONS (from a site's own plugin)
+ * ------------------------------------------
+ *   add_filter( 'scos_enquiry_extra_fields', function ( $fields, $schema ) {
+ *       $fields[] = [ 'name' => 'lawn_size', 'label' => 'Lawn size', 'type' => 'select',
+ *                     'options' => [ 'Small', 'Medium', 'Large' ], 'required' => false,
+ *                     'description' => 'Roughly how big the lawn is.' ];
+ *       return $fields;
+ *   }, 10, 2 );
+ * Types: text, textarea, email, tel, number, date, url, select, radio, checkbox
+ * (the last three need options). Form fields can't be changed or removed: the
+ * endpoint still mirrors the form. The form has no input for an extra answer,
+ * so on delivery and in the pre-filled link the answers are added to the
+ * message ("Lawn size: Large"); the lead table keeps each as its own field.
+ *
  * Settings:
  *   scos_agentic_enquiry_page_id  the page the form is on (0 = feature off)
  *   scos_agentic_enquiry_form     the form's toolname (blank = first annotated form)
@@ -78,6 +95,9 @@ class Enquiry_Form {
 	const TRANSIENT   = 'se_enquiry_form_schema';
 	const FRAGMENT    = 'scos-enquiry';
 	const SESSION_ARG = 'scos_session';
+
+	/** Types a site plugin may give an extra question. */
+	const EXTRA_TYPES = [ 'text', 'textarea', 'email', 'tel', 'number', 'date', 'url', 'select', 'radio', 'checkbox' ];
 	const MAX_LENGTH  = 2000;
 
 	/** Input types an agent never fills. */
@@ -136,7 +156,7 @@ class Enquiry_Form {
 
 		$cached = get_transient( self::TRANSIENT );
 		if ( is_array( $cached ) && ( $cached['url'] ?? '' ) === $url ) {
-			return $cached['schema'];
+			return self::extend( $cached['schema'] );
 		}
 		// Rendering the enquiry page must not fetch the enquiry page: the
 		// request would loop back through this code and cache a failed read.
@@ -154,7 +174,88 @@ class Enquiry_Form {
 			$schema ? 12 * HOUR_IN_SECONDS : 10 * MINUTE_IN_SECONDS
 		);
 
+		return self::extend( $schema );
+	}
+
+	/**
+	 * Add a site plugin's extra questions (scos_enquiry_extra_fields) to the
+	 * parsed form. Applied after the cache, so a plugin change shows at once.
+	 */
+	private static function extend( ?array $schema ): ?array {
+		if ( ! $schema ) {
+			return $schema;
+		}
+
+		/**
+		 * Filter: scos_enquiry_extra_fields — questions agents ask beyond the form's own.
+		 *
+		 * @param array[] $fields Extra fields: name, label, type, description, required, multiple, options.
+		 * @param array   $schema The form as parsed.
+		 */
+		$extra = apply_filters( 'scos_enquiry_extra_fields', [], $schema );
+		if ( ! is_array( $extra ) || ! $extra ) {
+			return $schema;
+		}
+
+		$taken = array_flip( array_column( $schema['fields'], 'name' ) );
+		foreach ( $extra as $field ) {
+			$name = is_array( $field ) ? sanitize_key( (string) ( $field['name'] ?? '' ) ) : '';
+			$type = is_array( $field ) ? strtolower( (string) ( $field['type'] ?? 'text' ) ) : '';
+			if ( '' === $name || isset( $taken[ $name ] ) || ! in_array( $type, self::EXTRA_TYPES, true ) ) {
+				continue;
+			}
+			$options = array_values( array_filter( array_map( 'sanitize_text_field', array_map( 'strval', (array) ( $field['options'] ?? [] ) ) ), 'strlen' ) );
+			if ( in_array( $type, [ 'select', 'radio', 'checkbox' ], true ) && ! $options ) {
+				continue;
+			}
+			$schema['fields'][] = array_filter( [
+				'name'        => $name,
+				'type'        => $type,
+				'label'       => sanitize_text_field( (string) ( $field['label'] ?? $name ) ),
+				'description' => sanitize_text_field( (string) ( $field['description'] ?? '' ) ),
+				'required'    => ! empty( $field['required'] ),
+				'multiple'    => ! empty( $field['multiple'] ),
+				'options'     => $options,
+				'extra'       => true,
+			], [ __CLASS__, 'keep' ] );
+			$taken[ $name ] = true;
+		}
 		return $schema;
+	}
+
+	/**
+	 * Move extra-question answers into the form's message field, as
+	 * "Label: answer" lines, since the form has no input for them. Values
+	 * are left as they are when the form has no message (textarea) field.
+	 *
+	 * @param array      $values field name => string[].
+	 * @param array|null $schema get_schema().
+	 * @return array
+	 */
+	public static function fold_extras( array $values, ?array $schema ): array {
+		if ( ! $schema ) {
+			return $values;
+		}
+		$message = '';
+		$lines   = [];
+		$keys    = [];
+		foreach ( $schema['fields'] as $field ) {
+			if ( '' === $message && 'textarea' === $field['type'] && empty( $field['extra'] ) ) {
+				$message = $field['name'];
+			}
+			if ( ! empty( $field['extra'] ) && ! empty( $values[ $field['name'] ] ) ) {
+				$lines[] = ( '' !== ( $field['label'] ?? '' ) ? $field['label'] : $field['name'] ) . ': ' . implode( ', ', (array) $values[ $field['name'] ] );
+				$keys[]  = $field['name'];
+			}
+		}
+		if ( ! $lines || '' === $message ) {
+			return $values;
+		}
+		foreach ( $keys as $key ) {
+			unset( $values[ $key ] );
+		}
+		$values[ $message ] = [ trim( implode( "\n", (array) ( $values[ $message ] ?? [] ) ) . "\n\n" . implode( "\n", $lines ) ) ];
+		return $values;
 	}
 
 	/**
@@ -345,6 +446,10 @@ class Enquiry_Form {
 		$schema = self::get_schema();
 		if ( $schema ) {
 			unset( $schema['target'] );
+			foreach ( $schema['fields'] as &$extra ) {
+				unset( $extra['extra'] ); // Agents see one list of questions.
+			}
+			unset( $extra );
 			// Added here, not in parse(), so a change of business country shows without a re-parse.
 			foreach ( $schema['fields'] as &$field ) {
 				if ( 'tel' === $field['type'] ) {
@@ -373,12 +478,13 @@ class Enquiry_Form {
 			return $clean;
 		}
 
+		$values  = self::fold_extras( $clean['values'], $clean['schema'] );
 		$pairs   = [];
 		$session = Agent_Call_Log::clean_session( $session );
 		if ( '' !== $session ) {
 			$pairs[] = self::SESSION_ARG . '=' . $session;
 		}
-		foreach ( $clean['values'] as $key => $items ) {
+		foreach ( $values as $key => $items ) {
 			foreach ( $items as $item ) {
 				$pairs[] = rawurlencode( $key ) . '=' . rawurlencode( $item );
 			}

@@ -7,6 +7,9 @@
  * v1.2 | 2026-11-30 — Every request is logged (Agent_Call_Log, #322). initialize
  *                      returns an Mcp-Session-Id; prepare_enquiry_link carries
  *                      the session so a submitted form is attributed to it.
+ * v1.3 | 2026-11-30 — Site plugins can add tools (scos_public_mcp_tools) and
+ *                      instructions (scos_public_mcp_instructions). A tool that
+ *                      throws returns an error result, never a fatal.
  *
  * WHAT THIS IS FOR
  * ----------------
@@ -34,6 +37,28 @@
  * unverified until the person confirms.
  *
  * Nothing here exposes more than the public REST API already does.
+ *
+ * EXTENDING (from a site's own plugin, never in SCOS)
+ * ---------------------------------------------------
+ *   add_filter( 'scos_public_mcp_tools', function ( $tools, $core_names ) {
+ *       $tools[] = [
+ *           'name'        => 'check_service_area',             // [A-Za-z0-9_.-], not a core name
+ *           'title'       => 'Check the service area',
+ *           'description' => 'Whether we service a suburb or postcode.',
+ *           'inputSchema' => [ 'type' => 'object', 'properties' => [ 'postcode' => [ 'type' => 'string' ] ], 'required' => [ 'postcode' ] ],
+ *           'annotations' => [ 'readOnlyHint' => true ],
+ *           'run'         => function ( array $args ) { return [ 'serviced' => true ]; }, // array or WP_Error
+ *       ];
+ *       return $tools;
+ *   }, 10, 2 );
+ *
+ *   add_filter( 'scos_public_mcp_instructions', function ( $text ) {
+ *       return $text . ' Call check_service_area before drafting an enquiry.';
+ *   } );
+ *
+ * Added tools can't replace or remove core ones. Anything a tool returns is
+ * public: same rule as the REST API. Extra enquiry questions are a separate
+ * hook (scos_enquiry_extra_fields, Enquiry_Form).
  *
  * Settings:
  *   scos_agentic_mcp_enabled  on/off (off by default)
@@ -211,7 +236,13 @@ class Mcp_Server {
 		} elseif ( Enquiry_Form::is_enabled() ) {
 			$lines[] = 'To contact the business: read the form with get_enquiry_form, draft the enquiry with the person, then call prepare_enquiry_link and give them the link. It opens the business\'s form filled in, and they press Send.';
 		}
-		return implode( ' ', $lines );
+		/**
+		 * Filter: scos_public_mcp_instructions — what the server tells a client on initialize.
+		 *
+		 * @param string   $text  The instructions.
+		 * @param string[] $lines The sentences they were built from.
+		 */
+		return (string) apply_filters( 'scos_public_mcp_instructions', implode( ' ', $lines ), $lines );
 	}
 
 	/**
@@ -236,11 +267,57 @@ class Mcp_Server {
 	}
 
 	/**
-	 * Tool definitions with how to run each.
+	 * Core tools plus any a site plugin adds (scos_public_mcp_tools).
 	 *
 	 * @return array[] name, description, inputSchema, annotations, run (callable taking args).
 	 */
 	private static function tools(): array {
+		$tools = self::core_tools();
+		$names = array_flip( array_column( $tools, 'name' ) );
+
+		/**
+		 * Filter: scos_public_mcp_tools — tools a site adds to its public MCP server.
+		 *
+		 * @param array[]  $tools      Tools to add (shape in the file header). Start empty.
+		 * @param string[] $core_names Names already taken.
+		 */
+		$extra = apply_filters( 'scos_public_mcp_tools', [], array_keys( $names ) );
+
+		foreach ( (array) $extra as $tool ) {
+			if ( ! is_array( $tool ) ) {
+				continue;
+			}
+			$name   = (string) ( $tool['name'] ?? '' );
+			$schema = $tool['inputSchema'] ?? [ 'type' => 'object', 'properties' => new \stdClass() ];
+			if ( ! preg_match( '/^[A-Za-z0-9_.-]{1,64}$/', $name ) || isset( $names[ $name ] )
+				|| ! is_callable( $tool['run'] ?? null ) || '' === trim( (string) ( $tool['description'] ?? '' ) )
+				|| ! is_array( $schema ) || 'object' !== ( $schema['type'] ?? '' ) ) {
+				_doing_it_wrong( 'scos_public_mcp_tools', esc_html( sprintf( 'MCP tool "%s" skipped: it needs a unique name, a description, an object inputSchema and a callable run.', $name ) ), '1.8' );
+				continue;
+			}
+			if ( isset( $schema['properties'] ) && [] === $schema['properties'] ) {
+				$schema['properties'] = new \stdClass(); // {} in JSON, not [].
+			}
+			$tools[]        = [
+				'name'        => $name,
+				'title'       => isset( $tool['title'] ) ? sanitize_text_field( (string) $tool['title'] ) : null,
+				'description' => (string) $tool['description'],
+				'inputSchema' => $schema,
+				'annotations' => array_merge( [ 'openWorldHint' => false ], (array) ( $tool['annotations'] ?? [] ) ),
+				'run'         => $tool['run'],
+			];
+			$names[ $name ] = true;
+		}
+
+		return $tools;
+	}
+
+	/**
+	 * The tools SCOS itself offers.
+	 *
+	 * @return array[]
+	 */
+	private static function core_tools(): array {
 		$tools = [];
 
 		foreach ( WebMCP_Tools::definitions() as $def ) {
@@ -334,7 +411,12 @@ class Mcp_Server {
 				continue;
 			}
 
-			$result = call_user_func( $tool['run'], $args );
+			try {
+				$result = call_user_func( $tool['run'], $args );
+			} catch ( \Throwable $e ) {
+				error_log( 'SCOS MCP: tool ' . $name . ' failed: ' . $e->getMessage() );
+				$result = new \WP_Error( 'tool_failed', 'The tool failed. Try again later, or contact the business directly.' );
+			}
 
 			if ( is_wp_error( $result ) ) {
 				$data = $result->get_error_data();

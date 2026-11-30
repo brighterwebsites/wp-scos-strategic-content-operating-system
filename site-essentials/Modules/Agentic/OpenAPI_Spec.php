@@ -4,6 +4,7 @@
  *
  * v1.1 | 2026-10-22
  *
+ * v1.7 | 2026-11-30 — type parameter (post type) on search, list and content; summaries carry type.
  * v1.6 | 2026-11-30 — purpose / intent enums and fallbacks are the v2 keys (#170).
  * v1.5 | 2026-11-25 — /enquiry/send is described for the site's delivery mode (#267).
  * v1.4 | 2026-10-25 — /content/{slug} returns stored Markdown for builder pages (format field).
@@ -149,6 +150,7 @@ class OpenAPI_Spec {
 				'parameters' => [
 					'purpose' => self::param_purpose(),
 					'intent'  => self::param_intent(),
+					'type'    => self::param_type(),
 				],
 			],
 		];
@@ -161,7 +163,7 @@ class OpenAPI_Spec {
 			'get' => [
 				'operationId' => 'searchContent',
 				'summary'     => 'Search content by keyword',
-				'description' => 'Full-text search across published posts and pages, optionally narrowed by content purpose or search intent. Returns lightweight summaries without body content — call /content/{slug} for a full record.',
+				'description' => 'Full-text search across published content (every post type the site search shows), optionally narrowed by type, content purpose or search intent. Returns lightweight summaries without body content — call /content/{slug} for a full record.',
 				'parameters'  => [
 					[
 						'name'        => 'query',
@@ -170,6 +172,7 @@ class OpenAPI_Spec {
 						'description' => 'Keyword to search for.',
 						'schema'      => [ 'type' => 'string' ],
 					],
+					[ '$ref' => '#/components/parameters/type' ],
 					[ '$ref' => '#/components/parameters/purpose' ],
 					[ '$ref' => '#/components/parameters/intent' ],
 				],
@@ -195,8 +198,9 @@ class OpenAPI_Spec {
 			'get' => [
 				'operationId' => 'listContent',
 				'summary'     => 'List published content',
-				'description' => 'All published posts and pages, newest first, optionally filtered by purpose or intent. Useful for surveying what exists before searching.',
+				'description' => 'Published content of every post type the site search shows, newest first, optionally filtered by type, purpose or intent. Useful for surveying what exists before searching.',
 				'parameters'  => [
+					[ '$ref' => '#/components/parameters/type' ],
 					[ '$ref' => '#/components/parameters/purpose' ],
 					[ '$ref' => '#/components/parameters/intent' ],
 				],
@@ -231,6 +235,7 @@ class OpenAPI_Spec {
 						'description' => 'URL slug of the post or page.',
 						'schema'      => [ 'type' => 'string' ],
 					],
+					[ '$ref' => '#/components/parameters/type' ],
 				],
 				'responses'   => [
 					'200' => [
@@ -452,6 +457,19 @@ class OpenAPI_Spec {
 		];
 	}
 
+	private static function param_type(): array {
+		return [
+			'name'        => 'type',
+			'in'          => 'query',
+			'required'    => false,
+			'description' => 'Limit to one post type. Omit for all.',
+			'schema'      => [
+				'type' => 'string',
+				'enum' => Content_API::post_types(),
+			],
+		];
+	}
+
 	private static function param_intent(): array {
 		return [
 			'name'        => 'intent',
@@ -505,6 +523,7 @@ class OpenAPI_Spec {
 			'properties' => [
 				'title'   => [ 'type' => 'string' ],
 				'slug'    => [ 'type' => 'string', 'description' => 'Pass to /content/{slug}.' ],
+				'type'    => [ 'type' => 'string', 'description' => 'Post type, e.g. page, post, product. Pass to /content/{slug}?type= when slugs could clash.' ],
 				'url'     => [ 'type' => 'string', 'format' => 'uri' ],
 				'excerpt' => [ 'type' => 'string', 'description' => 'Trimmed to roughly 30 words.' ],
 				'purpose' => [ 'type' => 'string', 'description' => 'Empty when unset on the post.' ],
@@ -519,6 +538,7 @@ class OpenAPI_Spec {
 			'properties' => [
 				'title'          => [ 'type' => 'string' ],
 				'slug'           => [ 'type' => 'string' ],
+				'type'           => [ 'type' => 'string' ],
 				'url'            => [ 'type' => 'string', 'format' => 'uri' ],
 				'published_date' => [ 'type' => 'string', 'format' => 'date' ],
 				'purpose'        => [ 'type' => 'string' ],

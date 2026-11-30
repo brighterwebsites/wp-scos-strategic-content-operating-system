@@ -4,6 +4,7 @@
  *
  * v1.0 | 2026-11-25 — #272
  * v1.1 | 2026-11-30 — v2 purpose keys (#170): service, product, social-proof, guide; queries match old values too.
+ * v1.2 | 2026-11-30 — Purpose / service lookups cover every post type the Content API serves.
  *
  * The /mcp/ page explains to people and to AI assistants what an assistant
  * can do on this site. Most of that depends on the site: whether agent
@@ -341,7 +342,7 @@ class Agent_Guide {
 		}
 		$commercial = (bool) Cache_Helper::remember( 'commercial', static function () {
 			return (bool) get_posts( [
-				'post_type'      => [ 'post', 'page' ],
+				'post_type'      => Content_API::post_types(),
 				'post_status'    => 'publish',
 				'posts_per_page' => 1,
 				'fields'         => 'ids',
@@ -452,7 +453,7 @@ class Agent_Guide {
 			$found = [];
 			foreach ( self::PURPOSES as $purpose => $label ) {
 				$ids = get_posts( [
-					'post_type'      => [ 'post', 'page' ],
+					'post_type'      => Content_API::post_types(),
 					'post_status'    => 'publish',
 					'posts_per_page' => 1,
 					'fields'         => 'ids',
@@ -473,7 +474,7 @@ class Agent_Guide {
 	private static function services(): array {
 		return (array) Cache_Helper::remember( 'services', static function () {
 			$posts = get_posts( [
-				'post_type'      => [ 'post', 'page' ],
+				'post_type'      => Content_API::post_types(),
 				'post_status'    => 'publish',
 				'posts_per_page' => 3,
 				'no_found_rows'  => true,

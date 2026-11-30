@@ -19,6 +19,11 @@
  * v1.7.0 | 2026-06-07 — Rendered-first content via Rendered_Content_Extractor; analysis
  *   debounced onto the shared scos_ca_render_analyze cron event (editor stays fast);
  *   stores rendered markdown in scos_ca_content_md; drafts skipped entirely.
+ * v1.8.0 | 2026-11-30 — Render via Rendered_Content_Extractor directly. The legacy
+ *   BW_Content_Analysis path returned '' for post types missing from the old
+ *   bw_cs_post_types() list (e.g. WooCommerce products), so their stored Markdown
+ *   was empty and agents got no text. Legacy aggregation is now only a fallback.
+ *   backfill() re-analyses published posts with no stored Markdown (wp scos ca analyse).
  *
  * @package    SiteEssentials
  * @subpackage Modules\ContentArchitecture
@@ -287,6 +292,75 @@ class Content_Analysis {
 	}
 
 	/**
+	 * Re-analyse published posts whose stored Markdown is missing or empty.
+	 *
+	 * Shared by WP-CLI (wp scos ca analyse) and any future ability. Clears the
+	 * last-analysed stamp so analyze() doesn't skip, then runs it synchronously.
+	 *
+	 * @param array $opts {
+	 *     @type string[] $post_types Default: every CA post type.
+	 *     @type int[]    $ids        Limit to these posts.
+	 *     @type bool     $all        Re-analyse every published post, not only empty ones.
+	 *     @type bool     $dry_run    List what would run, change nothing.
+	 *     @type callable $progress   Called with ( $post_id, $status, $md_length ).
+	 * }
+	 * @return array{candidates:int, filled:int, still_empty:int[], failed:int[]}
+	 */
+	public static function backfill( array $opts = [] ): array {
+		global $wpdb;
+		$types = ! empty( $opts['post_types'] ) ? array_values( array_intersect( (array) $opts['post_types'], Taxonomies::get_post_types() ) ) : Taxonomies::get_post_types();
+		$out   = [ 'candidates' => 0, 'filled' => 0, 'still_empty' => [], 'failed' => [] ];
+		if ( ! $types ) {
+			return $out;
+		}
+
+		$in  = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+		$sql = "SELECT p.ID FROM {$wpdb->posts} p
+			LEFT JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = 'scos_ca_content_md'
+			WHERE p.post_status = 'publish' AND p.post_password = '' AND p.post_type IN ($in)";
+		if ( empty( $opts['all'] ) ) {
+			$sql .= " AND ( m.meta_value IS NULL OR m.meta_value = '' )";
+		}
+		$args = $types;
+		if ( ! empty( $opts['ids'] ) ) {
+			$ids   = array_map( 'absint', (array) $opts['ids'] );
+			$sql  .= ' AND p.ID IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')';
+			$args  = array_merge( $args, $ids );
+		}
+		$sql .= ' ORDER BY p.ID';
+		$ids  = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( $sql, $args ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- placeholders built above.
+
+		$out['candidates'] = count( $ids );
+		$progress          = is_callable( $opts['progress'] ?? null ) ? $opts['progress'] : null;
+
+		foreach ( $ids as $post_id ) {
+			if ( ! empty( $opts['dry_run'] ) ) {
+				if ( $progress ) { $progress( $post_id, 'would-run', 0 ); }
+				continue;
+			}
+			$post = get_post( $post_id );
+			try {
+				delete_post_meta( $post_id, 'scos_ca_last_analyzed' );
+				self::analyze( $post_id, $post, true );
+			} catch ( \Throwable $e ) {
+				update_post_meta( $post_id, 'scos_ca_last_analyzed', $post->post_modified );
+				error_log( 'SCOS CA backfill: analyze() failed for post ' . $post_id . ' — ' . $e->getMessage() );
+				$out['failed'][] = $post_id;
+				if ( $progress ) { $progress( $post_id, 'failed', 0 ); }
+				continue;
+			}
+			$len = strlen( trim( (string) get_post_meta( $post_id, 'scos_ca_content_md', true ) ) );
+			if ( $len > 0 ) {
+				$out['filled']++;
+			} else {
+				$out['still_empty'][] = $post_id;
+			}
+			if ( $progress ) { $progress( $post_id, $len > 0 ? 'filled' : 'empty', $len ); }
+		}
+		return $out;
+	}
+
+	/**
 	 * Main entry point — triggered on save_post.
 	 *
 	 * @since 1.0.0
@@ -358,6 +432,16 @@ class Content_Analysis {
 	 * @return string Raw HTML/text.
 	 */
 	private static function get_content( $post_id, $post ) {
+		// Rendered-first, from our own extractor: covers every CA post type.
+		if ( class_exists( Rendered_Content_Extractor::class )
+			&& apply_filters( 'bw_content_analysis_use_rendered', true, $post_id )
+			&& Rendered_Content_Extractor::is_available( $post_id ) ) {
+			$rendered = Rendered_Content_Extractor::get_html( $post_id );
+			if ( '' !== $rendered ) {
+				return $rendered;
+			}
+		}
+		// Fallback: legacy aggregation (Breakdance JSON + ACF) when the render fails.
 		if ( class_exists( '\BW_Content_Analysis' )
 			&& method_exists( '\BW_Content_Analysis', 'get_aggregated_content' ) ) {
 			$content = \BW_Content_Analysis::get_aggregated_content( $post_id );

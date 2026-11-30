@@ -15,6 +15,7 @@
  * v1.1 | 2026-05-22 — Load Intent_Goal_Resolver.
  * v1.2 | 2026-07-01 — Register suggest-intent-goal and suggest-topics WP-CLI commands.
  * v1.3 | 2026-11-30 — Register scos ca migrate-taxonomy (#170).
+ * v1.4 | 2026-11-30 — Register scos ca analyse (agent-readable Markdown backfill).
  */
 
 namespace SiteEssentials\Modules\ContentArchitecture;
@@ -105,6 +106,7 @@ class ContentArchitecture_Module implements Module_Interface {
 		require_once __DIR__ . '/CLI/Suggest_Intent_Goal_Command.php';
 		require_once __DIR__ . '/CLI/Suggest_Topics_Command.php';
 		require_once __DIR__ . '/CLI/Taxonomy_Migration_Command.php';
+		require_once __DIR__ . '/CLI/Analyse_Command.php';
 
 		\WP_CLI::add_command(
 			'scos content-inventory',
@@ -141,6 +143,14 @@ class ContentArchitecture_Module implements Module_Interface {
 			CLI\Taxonomy_Migration_Command::class,
 			[
 				'shortdesc' => 'Migrate scos_ca_intent / scos_ca_purpose to the v2 keys (dry run by default).',
+			]
+		);
+
+		\WP_CLI::add_command(
+			'scos ca analyse',
+			CLI\Analyse_Command::class,
+			[
+				'shortdesc' => 'Render and analyse published posts with no stored Markdown (what agents read).',
 			]
 		);
 	}

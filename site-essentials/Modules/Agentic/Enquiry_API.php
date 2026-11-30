@@ -8,6 +8,7 @@
  * v1.2 | 2026-10-25 — POST /enquiry/send when Enquiry_Send is on: the agent
  *                      sends, the person confirms by email (#225).
  * v1.3 | 2026-11-25 — instructions() match the delivery mode (#267).
+ * v1.4 | 2026-11-30 — A 429 from /enquiry/send carries a Retry-After header.
  *
  * Routes (only registered when an enquiry page is set):
  *   GET  /wp-json/scos/v1/enquiry       the form's fields, and how to use the link
@@ -86,6 +87,12 @@ class Enquiry_API {
 	public static function handle_send( \WP_REST_Request $request ) {
 		$result = Enquiry_Send::submit( (array) $request->get_param( 'fields' ), (string) $request->get_param( 'agent' ) );
 		if ( is_wp_error( $result ) ) {
+			$data = $result->get_error_data();
+			if ( is_array( $data ) && ! empty( $data['retry_after'] ) ) {
+				$response = rest_convert_error_to_response( $result );
+				$response->header( 'Retry-After', (string) (int) $data['retry_after'] );
+				return $response;
+			}
 			return $result;
 		}
 		return new \WP_REST_Response( $result, 202 );

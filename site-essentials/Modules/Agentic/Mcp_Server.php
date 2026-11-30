@@ -428,6 +428,7 @@ class Mcp_Server {
 						'ignored'          => is_array( $data ) ? ( $data['ignored'] ?? null ) : null,
 						'invalid'          => is_array( $data ) ? ( $data['invalid'] ?? null ) : null,
 						'expected'         => is_array( $data ) ? ( $data['expected'] ?? null ) : null,
+						'retry_after'      => is_array( $data ) ? ( $data['retry_after'] ?? null ) : null,
 					] ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) ] ],
 					'isError' => true,
 				] );

@@ -5,6 +5,10 @@
  * Options live in the CPT module (`site_essentials_cpt`); UI is on
  * Site Essentials → Custom Posts (no separate module card).
  *
+ * v1.0 | 2026-11-30 — Breadcrumbs: skip a prefix/category crumb whose URL is
+ *                      already in the trail (custom_prefix "blog" + a posts page
+ *                      at /blog/ gave Home › Blog › Blog › Post).
+ *
  * @package SiteEssentials
  */
 
@@ -457,6 +461,23 @@ class General_Post_Permalink_Settings {
 				}
 			}
 		}
+
+		// The core trail already holds the posts page crumb. When the prefix or
+		// category points at the same URL, adding it again doubles the crumb.
+		$seen   = array_map(
+			static function ( $item ) {
+				return untrailingslashit( (string) ( $item['url'] ?? '' ) );
+			},
+			$items
+		);
+		$extras = array_values(
+			array_filter(
+				$extras,
+				static function ( $extra ) use ( $seen ) {
+					return ! in_array( untrailingslashit( (string) $extra['url'] ), $seen, true );
+				}
+			)
+		);
 
 		if ( empty( $extras ) || count( $items ) < 2 ) {
 			return $items;

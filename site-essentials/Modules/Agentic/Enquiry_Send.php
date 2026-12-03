@@ -22,6 +22,9 @@
  *                      se_enquiry_holds table (Enquiry_Holds), not transients: an
  *                      object-cache purge wiped them. Links already sent as
  *                      transients still work until they expire.
+ * v2.5 | 2026-12-03 — Test addresses (scos_agentic_enquiry_test_emails, no UI)
+ *                      skip the per-email limit, for demos and testing. The
+ *                      IP and site limits still apply.
  *
  * WHAT THIS IS FOR
  * ----------------
@@ -70,6 +73,10 @@
  *   scos_agentic_enquiry_send_enabled  on/off (off by default; needs the
  *                                      enquiry page from Enquiry_Form)
  *   scos_agentic_enquiry_delivery      confirm_first | deliver_first
+ *   scos_agentic_enquiry_test_emails   addresses that skip the per-email
+ *                                      limit (array, or a comma / space
+ *                                      separated string). No admin UI: set
+ *                                      it with wp option update.
  *
  * @package    SiteEssentials
  * @subpackage Modules\Agentic
@@ -83,6 +90,7 @@ class Enquiry_Send {
 
 	const OPTION_ENABLED  = 'scos_agentic_enquiry_send_enabled';
 	const OPTION_DELIVERY = 'scos_agentic_enquiry_delivery';
+	const OPTION_TEST     = 'scos_agentic_enquiry_test_emails';
 	const CONFIRM_FIRST   = 'confirm_first';
 	const DELIVER_FIRST   = 'deliver_first';
 	/** Transient prefix of enquiries held before v2.4. Read only, until they expire. */
@@ -761,6 +769,9 @@ class Enquiry_Send {
 		if ( '' === $ip ) {
 			unset( $checks['ip'] );
 		}
+		if ( self::is_test_email( $email ) ) {
+			unset( $checks['email'] );
+		}
 
 		foreach ( $checks as $kind => $value ) {
 			[ $max, $window ] = $limits[ $kind ];
@@ -774,6 +785,22 @@ class Enquiry_Send {
 			return new \WP_Error( 'scos_enquiry_rate_limited', __( 'Too many enquiries have been prepared recently. Give the person the pre-filled link from /enquiry/link instead.', 'site-essentials' ), [ 'status' => 429 ] );
 		}
 		return true;
+	}
+
+	/**
+	 * A test address from scos_agentic_enquiry_test_emails: it may send the
+	 * same enquiry again and again, so demos and tests aren't blocked for 24 h.
+	 */
+	private static function is_test_email( string $email ): bool {
+		$list = get_option( self::OPTION_TEST, [] );
+		if ( is_string( $list ) ) {
+			$list = preg_split( '/[\s,;]+/', $list, -1, PREG_SPLIT_NO_EMPTY );
+		}
+		if ( ! is_array( $list ) || '' === $email ) {
+			return false;
+		}
+		$list = array_map( static fn( $e ) => strtolower( trim( (string) $e ) ), $list );
+		return in_array( strtolower( $email ), $list, true );
 	}
 
 	/**

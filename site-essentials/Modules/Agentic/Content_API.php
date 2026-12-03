@@ -2,8 +2,12 @@
 /**
  * Agentic — Content REST API
  *
- * v1.1 | 2026-10-21
+ * v1.5 | 2026-12-03
  *
+ * v1.5 | 2026-12-03 — Search goes through Content_Search (#335): relevance
+ *                      order instead of newest first, SEO fields searched,
+ *                      noindex pages left out, plain-text titles, a snippet
+ *                      per result and an optional `limit`.
  * v1.4 | 2026-11-30 — Every post type the site's own search shows (products,
  *                      projects, CPTs), not only posts and pages. Optional
  *                      `type` filter; results carry `type`.
@@ -83,6 +87,14 @@ class Content_API {
 					'description'       => 'Filter by scos_ca_intent: informational, commercial, transactional or navigational.',
 				],
 				'type'   => self::type_arg(),
+				'limit'  => [
+					'required'    => false,
+					'type'        => 'integer',
+					'minimum'     => 1,
+					'maximum'     => Content_Search::MAX_LIMIT,
+					'default'     => Content_Search::DEFAULT_LIMIT,
+					'description' => 'Most results to return (1-50, default 20).',
+				],
 			],
 		] );
 
@@ -132,32 +144,26 @@ class Content_API {
 	// ── Handlers ──────────────────────────────────────────────────────────────
 
 	/**
-	 * Search content by keyword with optional purpose/intent filters.
+	 * Search content by keyword with optional purpose/intent filters, best match first.
 	 */
 	public static function handle_search( \WP_REST_Request $request ): \WP_REST_Response {
-		$query   = (string) $request->get_param( 'query' );
-		$purpose = (string) $request->get_param( 'purpose' );
-		$intent  = (string) $request->get_param( 'intent' );
+		$query = (string) $request->get_param( 'query' );
 
 		$types = self::requested_types( $request );
 		if ( $types instanceof \WP_REST_Response ) {
 			return $types;
 		}
 
-		$args = [
-			'post_type'      => $types,
-			'post_status'    => 'publish',
-			'posts_per_page' => 20,
-			'no_found_rows'  => true,
-			's'              => $query,
-		];
+		$posts = Content_Search::search( $query, [
+			'types'   => $types,
+			'purpose' => (string) $request->get_param( 'purpose' ),
+			'intent'  => (string) $request->get_param( 'intent' ),
+			'limit'   => (int) $request->get_param( 'limit' ),
+		] );
 
-		$args = self::apply_meta_filters( $args, $purpose, $intent );
-
-		$posts = get_posts( $args );
-		update_meta_cache( 'post', wp_list_pluck( $posts, 'ID' ) );
-
-		return new \WP_REST_Response( array_map( [ __CLASS__, 'format_lightweight' ], $posts ), 200 );
+		return new \WP_REST_Response( array_map( static function ( \WP_Post $post ) use ( $query ) {
+			return Content_Search::format( $post, $query );
+		}, $posts ), 200 );
 	}
 
 	/**
@@ -181,7 +187,7 @@ class Content_API {
 			'order'          => 'DESC',
 		];
 
-		$args = self::apply_meta_filters( $args, $purpose, $intent );
+		$args = Content_Search::apply_meta_filters( $args, $purpose, $intent );
 
 		$posts = get_posts( $args );
 		update_meta_cache( 'post', wp_list_pluck( $posts, 'ID' ) );
@@ -224,7 +230,7 @@ class Content_API {
 		}
 
 		$response = [
-			'title'          => esc_html( get_the_title( $post ) ),
+			'title'          => html_entity_decode( wp_strip_all_tags( get_the_title( $post ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
 			'slug'           => $post->post_name,
 			'type'           => $post->post_type,
 			'url'            => get_permalink( $post ),
@@ -257,41 +263,6 @@ class Content_API {
 	}
 
 	// ── Helpers ───────────────────────────────────────────────────────────────
-
-	/**
-	 * Apply scos_ca_purpose and scos_ca_intent meta_query filters when provided.
-	 *
-	 * @param  array  $args    Existing WP_Query args.
-	 * @param  string $purpose scos_ca_purpose value to filter by (empty = no filter).
-	 * @param  string $intent  scos_ca_intent value to filter by (empty = no filter).
-	 * @return array
-	 */
-	private static function apply_meta_filters( array $args, string $purpose, string $intent ): array {
-		$clauses = [];
-		$fields  = '\SiteEssentials\Modules\ContentArchitecture\Meta_Fields';
-		$has_ca  = class_exists( $fields );
-
-		foreach ( [ 'purpose' => $purpose, 'intent' => $intent ] as $field => $value ) {
-			if ( '' === $value ) {
-				continue;
-			}
-			// Old keys from existing agent prompts are mapped to v2 (#170), and a v2
-			// key also matches posts on sites still storing the old value.
-			$key       = $has_ca ? $fields::normalise( $field, $value ) : $value;
-			$clauses[] = [
-				'key'     => 'scos_ca_' . $field,
-				'value'   => $has_ca && '' !== $key ? $fields::stored_values( $field, $key ) : [ $value ],
-				'compare' => 'IN',
-			];
-		}
-
-		if ( ! empty( $clauses ) ) {
-			$clauses['relation'] = 'AND';
-			$args['meta_query']  = $clauses;
-		}
-
-		return $args;
-	}
 
 	/**
 	 * Post types agents can read: what the site's own search shows visitors.
@@ -365,15 +336,9 @@ class Content_API {
 	 * @return array
 	 */
 	private static function format_lightweight( \WP_Post $post ): array {
-		return [
-			'title'   => esc_html( get_the_title( $post ) ),
-			'slug'    => $post->post_name,
-			'type'    => $post->post_type,
-			'url'     => get_permalink( $post ),
-			'excerpt' => wp_trim_words( wp_strip_all_tags( get_the_excerpt( $post ) ?: $post->post_content ), 30, '...' ),
-			'purpose' => self::ca_value( $post, 'purpose' ),
-			'intent'  => self::ca_value( $post, 'intent' ),
-		];
+		$item = Content_Search::format( $post );
+		unset( $item['snippet'] );
+		return $item;
 	}
 
 	/**
@@ -384,9 +349,7 @@ class Content_API {
 	 * @return string
 	 */
 	private static function ca_value( \WP_Post $post, string $field ): string {
-		$raw    = (string) get_post_meta( $post->ID, 'scos_ca_' . $field, true );
-		$fields = '\SiteEssentials\Modules\ContentArchitecture\Meta_Fields';
-		return class_exists( $fields ) ? (string) $fields::normalise( $field, $raw, $post->post_type ) : $raw;
+		return Content_Search::ca_value( $post, $field );
 	}
 
 	/**

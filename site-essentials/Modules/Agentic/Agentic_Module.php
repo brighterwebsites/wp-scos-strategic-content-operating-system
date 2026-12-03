@@ -29,6 +29,7 @@
  *   - RFC 9727 API Catalog at /.well-known/api-catalog
  *   - Agent Skills index at /.well-known/agent-skills/index.json
  *   - MCP Server Card at /.well-known/mcp/server-card.json
+ *   - Search for Agents at /.well-known/search?q= (on unless turned off)
  *   - Experimental, opt-in: ARD catalog (ard.json + ai-catalog.json) and
  *     Personal Agent Protocol manifest (poppy.json)
  *
@@ -74,7 +75,7 @@ class Agentic_Module implements Module_Interface {
 	}
 
 	public static function get_version(): string {
-		return '1.8';
+		return '1.9';
 	}
 
 	// ── Lifecycle ─────────────────────────────────────────────────────────────
@@ -110,6 +111,7 @@ class Agentic_Module implements Module_Interface {
 		Api_Catalog::init();
 		Agent_Skills::init();
 		Mcp_Server_Card::init();
+		Search_For_Agents::init();
 
 		// Experimental draft specs — each is off unless its own option is on.
 		Ard_Catalog::init();

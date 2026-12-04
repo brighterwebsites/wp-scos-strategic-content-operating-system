@@ -6,6 +6,8 @@
  * v1.1 | 2026-11-30 — purpose / intent values in the tool descriptions are the v2 keys (#170).
  * v1.2 | 2026-11-30 — Optional `type` filter (post type) on search, list and get_content;
  *                      tools cover every post type the site's search shows.
+ * v1.3 | 2026-12-04 — Every tool has a title (MCP clients and the Claude
+ *                      directory list tools by it). The JS executors ignore it.
  *
  * One source of truth for the tools exposed to browser agents. Both the
  * /mcp/ widget (WebMCP_Widget) and the native document.modelContext
@@ -17,6 +19,7 @@
  *
  * Definition shape (consumed by the JS executors):
  *   name         string  1–128 chars, [A-Za-z0-9_.-]
+ *   title        string  short human label, e.g. "Search the site"
  *   description  string  what the tool does and when to call it
  *   inputSchema  array   JSON Schema (type: object)
  *   base         string  REST namespace root, e.g. rest_url( 'scos/v1' )
@@ -68,6 +71,7 @@ class WebMCP_Tools {
 		$tools = [
 			[
 				'name'        => 'search_content',
+				'title'       => 'Search the site',
 				'description' => sprintf( "Search %s's pages, articles and other published items (%s) by keyword, optionally filtered by kind of item (type), content type (purpose) or search intent. Returns title, slug, type, excerpt, url, purpose and intent for each match.", $site, implode( ', ', $labels ) ),
 				'inputSchema' => [
 					'type'       => 'object',
@@ -86,6 +90,7 @@ class WebMCP_Tools {
 			],
 			[
 				'name'        => 'list_content',
+				'title'       => 'List published content',
 				'description' => sprintf( 'List published content on %s (newest first, up to 100), optionally filtered by kind of item (type), content type (purpose) or search intent. Use this to see what exists before drilling into one item.', $site ),
 				'inputSchema' => [
 					'type'       => 'object',
@@ -102,6 +107,7 @@ class WebMCP_Tools {
 			],
 			[
 				'name'        => 'get_content',
+				'title'       => 'Read one page or article',
 				'description' => sprintf( 'Get the full text of one %s item (page, article, product, …) by its slug. Use search_content or list_content first to find the slug, and pass its type too when you have it.', $site ),
 				'inputSchema' => [
 					'type'       => 'object',
@@ -118,6 +124,7 @@ class WebMCP_Tools {
 			],
 			[
 				'name'        => 'get_site_info',
+				'title'       => 'Get business details',
 				'description' => sprintf( 'Get context about %s: what the business does, where it is, how to contact it and its services, with links. Call this first to understand the site.', $site ),
 				'inputSchema' => [
 					'type'       => 'object',

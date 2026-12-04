@@ -1030,6 +1030,16 @@ class Admin_UI {
         foreach ( [ 'scos_agentic_ard_enabled', 'scos_agentic_poppy_enabled' ] as $scos_option ) {
             update_option( $scos_option, ! empty( $_POST[ $scos_option ] ) ? 1 : 0 );
         }
+        // ARD catalog queries: one per line, empty = generated from Business Info.
+        foreach ( [ 'scos_agentic_ard_content_queries', 'scos_agentic_ard_contact_queries' ] as $scos_option ) {
+            if ( isset( $_POST[ $scos_option ] ) ) {
+                update_option(
+                    $scos_option,
+                    implode( "\n", \SiteEssentials\Modules\Agentic\Ard_Catalog::parse_queries( sanitize_textarea_field( wp_unslash( $_POST[ $scos_option ] ) ) ) ),
+                    false
+                );
+            }
+        }
 
         wp_safe_redirect(
             add_query_arg(

@@ -3,6 +3,7 @@
  * Agentic Module — settings view
  *
  * v1.3 | 2026-10-22
+ * v1.6 | 2026-12-03 — Search for Agents card (#335).
  * v1.5 | 2026-11-25 — Delivery mode for agent-sent enquiries (#267).
  * v1.4 | 2026-11-24 — Leads card: count, CSV download, retention, the CRM feed,
  *                      and a warning when the enquiry form doesn't save leads (#269).
@@ -116,6 +117,37 @@ defined( 'ABSPATH' ) || exit;
 				</span>
 			</label>
 			<div class="scos-form__slug">scos_agentic_mcp_enabled</div>
+		</div>
+	</div>
+
+	<!-- ── Search for Agents ─────────────────────────────────────────────── -->
+	<div class="scos-card" style="margin-bottom:var(--scos-s-6)">
+		<div class="scos-card__header scos-card__header--plain">
+			<h2 class="scos-card__title"><?php esc_html_e( 'Search for agents', 'site-essentials' ); ?></h2>
+			<p class="scos-card__desc">
+				<?php esc_html_e( 'Lets an AI agent search the whole site in one request instead of crawling it. Results come back as Markdown, best match first, from the same search as the MCP search_content tool. Only pages the site search already shows visitors are included, and noindex pages are left out.', 'site-essentials' ); ?>
+			</p>
+		</div>
+		<div class="scos-card__body">
+			<label class="scos-checkbox-row" style="cursor:pointer;margin-bottom:var(--scos-s-2)">
+				<input
+					type="checkbox"
+					name="scos_agentic_search_enabled"
+					id="scos_agentic_search_enabled"
+					value="1"
+					<?php checked( \SiteEssentials\Modules\Agentic\Search_For_Agents::is_enabled() ); ?>>
+				<span>
+					<strong><?php esc_html_e( 'Serve /.well-known/search', 'site-essentials' ); ?></strong>
+					<span class="description" style="display:block;margin-top:2px">
+						<?php esc_html_e( 'Also adds agent:endpoint, agent:instructions, agent:method and agent:documentation meta tags to every page, and an agent: block to Markdown front matter.', 'site-essentials' ); ?>
+						<?php if ( \SiteEssentials\Modules\Agentic\Search_For_Agents::is_enabled() ) : ?>
+							<?php $scos_search_try = home_url( '/.well-known/search?q=' . rawurlencode( (string) get_bloginfo( 'name' ) ) ); ?>
+							<a href="<?php echo esc_url( $scos_search_try ); ?>" target="_blank" rel="noopener"><code><?php echo esc_html( $scos_search_try ); ?></code></a>
+						<?php endif; ?>
+					</span>
+				</span>
+			</label>
+			<div class="scos-form__slug">scos_agentic_search_enabled</div>
 		</div>
 	</div>
 

@@ -2,8 +2,10 @@
 /**
  * Markdown Renderer
  *
- * v1.4 | 2026-11-27
+ * v1.5 | 2026-12-03
  *
+ * v1.5 | 2026-12-03 — Front matter carries an agent: block pointing at
+ *                     /.well-known/search when Search for Agents is on (#335).
  * v1.4 | 2026-11-27 — A tag with a stray quote (a builder ID field used to inject attributes)
  *                     no longer swallows the rest of the page at the final strip: strip_text()
  *                     notices the loss, keeps the text and logs the post ID (#235).
@@ -181,7 +183,10 @@ class Markdown_Renderer {
 			$fields['image'] = $image;
 		}
 
-		if ( empty( $fields ) ) {
+		// agent: block advertising /.well-known/search (#335).
+		$agent = Search_For_Agents::frontmatter();
+
+		if ( empty( $fields ) && '' === $agent ) {
 			return '';
 		}
 
@@ -190,6 +195,9 @@ class Markdown_Renderer {
 			// Escape any double-quotes inside the value before wrapping in quotes.
 			$safe  = str_replace( '"', '\\"', $value );
 			$yaml .= $key . ': "' . $safe . '"' . "\n";
+		}
+		if ( '' !== $agent ) {
+			$yaml .= $agent . "\n";
 		}
 		$yaml .= '---';
 

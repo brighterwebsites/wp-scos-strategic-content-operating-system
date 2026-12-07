@@ -1001,6 +1001,12 @@ class Admin_UI {
             ! empty( $_POST['scos_agentic_mcp_enabled'] ) ? 1 : 0
         );
 
+        // Search for Agents, /.well-known/search (#335). On by default.
+        update_option(
+            'scos_agentic_search_enabled',
+            ! empty( $_POST['scos_agentic_search_enabled'] ) ? 1 : 0
+        );
+
         // Enquiry handoff (#200 D17). Saving re-reads the form on next use.
         update_option(
             'scos_agentic_enquiry_page_id',

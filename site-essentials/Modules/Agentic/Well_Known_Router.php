@@ -2,7 +2,7 @@
 /**
  * Agentic — /.well-known/ Router
  *
- * v1.3 | 2026-11-09
+ * v1.4 | 2026-12-03
  *
  * v1.1 | 2026-10-21 — Unregistered paths now return a hard 404 instead of
  *                     falling through to WP (which served the blog index, 200).
@@ -12,6 +12,8 @@
  *                     change). Uncached they took ~0.75 s, which pushed PSI's
  *                     Lighthouse past its 2 s fetch timeout ("ARD manifest could
  *                     not be loaded"). 404s are still never cached.
+ * v1.4 | 2026-12-03 — Optional 'status' in a response (Search_For_Agents answers
+ *                     a request without a query with a 400).
  * WHAT THIS IS FOR
  * ----------------
  * RFC 8615 reserves /.well-known/ as the standard location for site-wide
@@ -150,7 +152,8 @@ class Well_Known_Router {
 		 * @param array|null $response ['content' => string, 'type' => string,
 		 *                             'headers' => [name => value] (optional),
 		 *                             'cache' => bool (optional, default true:
-		 *                             false keeps it out of the page cache)] or null.
+		 *                             false keeps it out of the page cache),
+		 *                             'status' => int (optional, default 200)] or null.
 		 * @param string     $path     Requested path minus the /.well-known/ prefix.
 		 */
 		$response = apply_filters( 'scos_well_known_response', null, $path );
@@ -171,7 +174,7 @@ class Well_Known_Router {
 			self::allow_page_cache();
 		}
 
-		status_header( 200 );
+		status_header( (int) ( $response['status'] ?? 200 ) );
 		header( 'Content-Type: ' . $type . '; charset=utf-8' );
 		header( 'X-Robots-Tag: noindex' );
 

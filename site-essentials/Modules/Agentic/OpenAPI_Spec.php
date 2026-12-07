@@ -4,6 +4,7 @@
  *
  * v1.1 | 2026-10-22
  *
+ * v1.8 | 2026-12-03 — /search: best match first, limit parameter, snippet field (#335).
  * v1.7 | 2026-11-30 — type parameter (post type) on search, list and content; summaries carry type.
  * v1.6 | 2026-11-30 — purpose / intent enums and fallbacks are the v2 keys (#170).
  * v1.5 | 2026-11-25 — /enquiry/send is described for the site's delivery mode (#267).
@@ -163,7 +164,7 @@ class OpenAPI_Spec {
 			'get' => [
 				'operationId' => 'searchContent',
 				'summary'     => 'Search content by keyword',
-				'description' => 'Full-text search across published content (every post type the site search shows), optionally narrowed by type, content purpose or search intent. Returns lightweight summaries without body content — call /content/{slug} for a full record.',
+				'description' => 'Search across published content (every post type the site search shows), best match first: words in the title, SEO title or target query count most. Noindex pages are left out. Optionally narrowed by type, content purpose or search intent. Returns summaries with a snippet showing where the words appear, without body content. Call /content/{slug} for a full record. The same search is served as Markdown at /.well-known/search?q=.',
 				'parameters'  => [
 					[
 						'name'        => 'query',
@@ -175,10 +176,17 @@ class OpenAPI_Spec {
 					[ '$ref' => '#/components/parameters/type' ],
 					[ '$ref' => '#/components/parameters/purpose' ],
 					[ '$ref' => '#/components/parameters/intent' ],
+					[
+						'name'        => 'limit',
+						'in'          => 'query',
+						'required'    => false,
+						'description' => 'Most results to return.',
+						'schema'      => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 50, 'default' => 20 ],
+					],
 				],
 				'responses'   => [
 					'200' => [
-						'description' => 'Matching content, up to 20 results.',
+						'description' => 'Matching content, best match first.',
 						'content'     => [
 							'application/json' => [
 								'schema' => [
@@ -525,7 +533,8 @@ class OpenAPI_Spec {
 				'slug'    => [ 'type' => 'string', 'description' => 'Pass to /content/{slug}.' ],
 				'type'    => [ 'type' => 'string', 'description' => 'Post type, e.g. page, post, product. Pass to /content/{slug}?type= when slugs could clash.' ],
 				'url'     => [ 'type' => 'string', 'format' => 'uri' ],
-				'excerpt' => [ 'type' => 'string', 'description' => 'Trimmed to roughly 30 words.' ],
+				'excerpt' => [ 'type' => 'string', 'description' => 'SEO description, else excerpt, trimmed to roughly 30 words.' ],
+				'snippet' => [ 'type' => 'string', 'description' => '/search only: up to ~240 characters of the body around the first matching word. Empty when the words are only in the title or SEO fields.' ],
 				'purpose' => [ 'type' => 'string', 'description' => 'Empty when unset on the post.' ],
 				'intent'  => [ 'type' => 'string', 'description' => 'Empty when unset on the post.' ],
 			],

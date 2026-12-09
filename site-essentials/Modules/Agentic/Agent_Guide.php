@@ -8,6 +8,8 @@
  * v1.3 | 2026-11-30 — When agents may send, the how-to leads with the POST and the link is
  *                      the fallback. The POST body shows email (send needs it). The example
  *                      link no longer fills every text field with "Jo".
+ * v1.4 | 2026-12-09 — Tool list names the enquiry tools when they are on, and no longer
+ *                      calls every tool read-only on a site where agents can send.
  *
  * The /mcp/ page explains to people and to AI assistants what an assistant
  * can do on this site. Most of that depends on the site: whether agent
@@ -20,8 +22,10 @@
  *   [scos_agent_capabilities]   What an assistant can and can't do here.
  *   [scos_agent_enquiry_howto]  How to build the pre-filled link with this
  *                               form's fields, and how to send an enquiry.
- *   [scos_agent_tool_examples]  The four read-only tools with "Try it" links
- *                               to real pages. show="prompts" gives example
+ *   [scos_agent_tool_examples]  The tools the MCP server offers (four read
+ *                               tools, plus the enquiry tools when those are
+ *                               on) with "Try it" links to real pages, and
+ *                               which are read-only. show="prompts" gives example
  *                               prompts for a desktop AI app instead.
  *   [scos_agent_connector]      The MCP connector address and how to add it.
  *
@@ -335,7 +339,18 @@ class Agent_Guide {
 		$term     = self::search_term();
 		$pages    = self::example_pages();
 
-		$html = '<p>' . esc_html__( 'All four tools are read-only. They return published pages only.', 'site-essentials' ) . '</p>';
+		// The same conditions Mcp_Server uses to offer the enquiry tools, so the page lists what the server lists.
+		$form = Enquiry_Form::is_enabled();
+		$send = $form && Enquiry_Send::is_enabled();
+
+		if ( $send ) {
+			$lead = __( 'The first six tools are read-only: four return published pages, two help prepare an enquiry. send_enquiry is the only one that sends anything, and only once you have agreed to the details.', 'site-essentials' );
+		} elseif ( $form ) {
+			$lead = __( 'All six tools are read-only. Four return published pages, and two help prepare an enquiry that only you can send.', 'site-essentials' );
+		} else {
+			$lead = __( 'All four tools are read-only. They return published pages only.', 'site-essentials' );
+		}
+		$html = '<p>' . esc_html( $lead ) . '</p>';
 
 		// get_site_info
 		$html .= '<p><strong><code>get_site_info</code></strong><br>' . esc_html__( 'Who we are, what we do, who we work with and the topics we cover. Agents should call this first.', 'site-essentials' );
@@ -388,6 +403,24 @@ class Agent_Guide {
 			$links[] = $link( $api( '/content/' . $page['slug'] ), '/content/' . $page['slug'] );
 		}
 		$html .= '<p><strong><code>get_content</code></strong><br>' . esc_html__( 'The full text of one page or article, found by its slug from a search or list.', 'site-essentials' ) . $try( $links ) . '</p>';
+
+		if ( $form ) {
+			// get_enquiry_form
+			$html .= '<p><strong><code>get_enquiry_form</code></strong><br>' . esc_html__( 'The fields of our enquiry form, so an assistant knows what to ask you before drafting an enquiry.', 'site-essentials' );
+			$html .= $try( [ $link( $api( '/enquiry' ), (string) wp_parse_url( $api( '/enquiry' ), PHP_URL_PATH ) ) ] ) . '</p>';
+
+			// prepare_enquiry_link
+			$html .= '<p><strong><code>prepare_enquiry_link</code></strong><br>' . esc_html__( 'A link that opens our contact form already filled in. Nothing is sent until you check the form and press Send.', 'site-essentials' ) . '</p>';
+		}
+
+		if ( $send ) {
+			// send_enquiry: the one tool that is not read-only.
+			$html .= '<p><strong><code>send_enquiry</code></strong><br>' . esc_html(
+				Enquiry_Send::delivers_first()
+					? __( 'Sends an enquiry for you, once you have agreed to the details. It reaches us straight away, marked unconfirmed, and we email you a link to confirm it came from you.', 'site-essentials' )
+					: __( 'Sends an enquiry for you, once you have agreed to the details. We email you a link to check it and press Send. Nothing reaches us until you do.', 'site-essentials' )
+			) . '</p>';
+		}
 
 		return '<div class="scos-agent-note scos-agent-note--tools">' . $html . '</div>';
 	}

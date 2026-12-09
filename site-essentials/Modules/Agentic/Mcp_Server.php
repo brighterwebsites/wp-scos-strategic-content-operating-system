@@ -10,6 +10,9 @@
  * v1.3 | 2026-11-30 — Site plugins can add tools (scos_public_mcp_tools) and
  *                      instructions (scos_public_mcp_instructions). A tool that
  *                      throws returns an error result, never a fatal.
+ * v1.4 | 2026-12-04 — Every tool has a title (one from its name when a plugin
+ *                      leaves it out). Added tools can carry a 'catalog' key,
+ *                      read by Ard_Catalog (catalog_tools()).
  *
  * WHAT THIS IS FOR
  * ----------------
@@ -46,8 +49,16 @@
  *           'title'       => 'Check the service area',
  *           'description' => 'Whether we service a suburb or postcode.',
  *           'inputSchema' => [ 'type' => 'object', 'properties' => [ 'postcode' => [ 'type' => 'string' ] ], 'required' => [ 'postcode' ] ],
- *           'annotations' => [ 'readOnlyHint' => true ],
+ *           'annotations' => [ 'readOnlyHint' => true ],             // false for anything that writes
  *           'run'         => function ( array $args ) { return [ 'serviced' => true ]; }, // array or WP_Error
+ *           // Optional: list the tool in the ARD catalog (Ard_Catalog). Tools with
+ *           // the same 'entry' share one catalog entry; it needs 2-5 queries in all.
+ *           'catalog'     => [
+ *               'entry'       => 'service-area',                   // [a-z0-9-], not content/contact/api
+ *               'label'       => 'Check the service area',         // entry display name
+ *               'description' => '',                               // optional; write tools are named for you
+ *               'queries'     => [ 'does a mobile car detailer come to my suburb in Brisbane', '...' ],
+ *           ],
  *       ];
  *       return $tools;
  *   }, 10, 2 );
@@ -300,16 +311,63 @@ class Mcp_Server {
 			}
 			$tools[]        = [
 				'name'        => $name,
-				'title'       => isset( $tool['title'] ) ? sanitize_text_field( (string) $tool['title'] ) : null,
+				'title'       => isset( $tool['title'] ) ? sanitize_text_field( (string) $tool['title'] ) : ucfirst( str_replace( [ '_', '-', '.' ], ' ', $name ) ),
 				'description' => (string) $tool['description'],
 				'inputSchema' => $schema,
 				'annotations' => array_merge( [ 'openWorldHint' => false ], (array) ( $tool['annotations'] ?? [] ) ),
 				'run'         => $tool['run'],
+				'catalog'     => self::catalog_key( $name, $tool['catalog'] ?? null ),
 			];
 			$names[ $name ] = true;
 		}
 
 		return $tools;
+	}
+
+	/** Catalog entry keys SCOS uses itself. */
+	const RESERVED_ENTRIES = [ 'content', 'contact', 'api', 'catalog' ];
+
+	/**
+	 * A plugin tool's 'catalog' key, cleaned, or null.
+	 *
+	 * @param string $name    Tool name, for the notice.
+	 * @param mixed  $catalog As given.
+	 * @return array|null entry, label, description, queries.
+	 */
+	private static function catalog_key( string $name, $catalog ): ?array {
+		if ( ! is_array( $catalog ) ) {
+			return null;
+		}
+		$entry = sanitize_title( (string) ( $catalog['entry'] ?? '' ) );
+		if ( '' === $entry || in_array( $entry, self::RESERVED_ENTRIES, true ) ) {
+			_doing_it_wrong( 'scos_public_mcp_tools', esc_html( sprintf( 'MCP tool "%s": catalog entry must be set and not one of %s.', $name, implode( ', ', self::RESERVED_ENTRIES ) ) ), '1.7.0' );
+			return null;
+		}
+		return [
+			'entry'       => $entry,
+			'label'       => sanitize_text_field( (string) ( $catalog['label'] ?? '' ) ),
+			'description' => sanitize_text_field( (string) ( $catalog['description'] ?? '' ) ),
+			'queries'     => Ard_Catalog::parse_queries( implode( "\n", array_map( 'strval', (array) ( $catalog['queries'] ?? [] ) ) ) ),
+		];
+	}
+
+	/**
+	 * Tools a site plugin added with a 'catalog' key, for Ard_Catalog.
+	 *
+	 * @return array[] name, annotations, catalog.
+	 */
+	public static function catalog_tools(): array {
+		$out = [];
+		foreach ( self::tools() as $tool ) {
+			if ( ! empty( $tool['catalog'] ) ) {
+				$out[] = [
+					'name'        => $tool['name'],
+					'annotations' => (array) ( $tool['annotations'] ?? [] ),
+					'catalog'     => $tool['catalog'],
+				];
+			}
+		}
+		return $out;
 	}
 
 	/**

@@ -3,6 +3,7 @@
  * Agentic Module — settings view
  *
  * v1.3 | 2026-10-22
+ * v1.7 | 2026-12-04 — ARD catalog query overrides (contact, content).
  * v1.6 | 2026-12-03 — Search for Agents card (#335).
  * v1.5 | 2026-11-25 — Delivery mode for agent-sent enquiries (#267).
  * v1.4 | 2026-11-24 — Leads card: count, CSV download, retention, the CRM feed,
@@ -415,7 +416,7 @@ defined( 'ABSPATH' ) || exit;
 			$scos_drafts = [
 				'scos_agentic_ard_enabled'   => [
 					__( 'ARD catalog (Agentic Resource Discovery v0.91)', 'site-essentials' ),
-					__( 'Serves /.well-known/ard.json and /.well-known/ai-catalog.json, listing the API catalog, OpenAPI description and MCP server card.', 'site-essentials' ),
+					__( 'Serves /.well-known/ard.json and /.well-known/ai-catalog.json: one entry per job an agent can do here (search and read the site; contact the business), each pointing at the MCP server card or the OpenAPI description.', 'site-essentials' ),
 					\SiteEssentials\Modules\Agentic\Ard_Catalog::get_url(),
 				],
 				'scos_agentic_poppy_enabled' => [
@@ -445,6 +446,44 @@ defined( 'ABSPATH' ) || exit;
 				</label>
 				<div class="scos-form__slug" style="margin-bottom:var(--scos-s-4)"><?php echo esc_html( $scos_key ); ?></div>
 			<?php endforeach; ?>
+
+			<?php
+			// What a registry matches an agent's request against. Shown whether
+			// or not ARD is on, so they can be set before it goes live.
+			$scos_ard_queries = [
+				'scos_agentic_ard_contact_queries' => [
+					__( 'Catalog queries: contacting the business', 'site-essentials' ),
+					\SiteEssentials\Modules\Agentic\Ard_Catalog::default_contact_queries(),
+				],
+				'scos_agentic_ard_content_queries' => [
+					__( 'Catalog queries: searching the site', 'site-essentials' ),
+					\SiteEssentials\Modules\Agentic\Ard_Catalog::default_content_queries(),
+				],
+			];
+			?>
+			<table class="scos-form">
+				<tbody>
+					<?php foreach ( $scos_ard_queries as $scos_key => $scos_q ) : ?>
+						<tr>
+							<th>
+								<label for="<?php echo esc_attr( $scos_key ); ?>"><?php echo esc_html( $scos_q[0] ); ?></label>
+								<div class="scos-form__slug"><?php echo esc_html( $scos_key ); ?></div>
+							</th>
+							<td>
+								<textarea
+									id="<?php echo esc_attr( $scos_key ); ?>"
+									name="<?php echo esc_attr( $scos_key ); ?>"
+									class="scos-textarea"
+									rows="4"
+									placeholder="<?php echo esc_attr( implode( "\n", $scos_q[1] ) ); ?>"><?php echo esc_textarea( (string) get_option( $scos_key, '' ) ); ?></textarea>
+								<p class="description">
+									<?php esc_html_e( 'One request per line, 2 to 5, written the way a person asks their AI assistant: what the business does and where, not its name. Leave empty to use the ones shown, generated from Business Info (category, offering, city). Set your own when the business covers a region rather than one town.', 'site-essentials' ); ?>
+								</p>
+							</td>
+						</tr>
+					<?php endforeach; ?>
+				</tbody>
+			</table>
 		</div>
 	</div>
 

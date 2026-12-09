@@ -7,6 +7,9 @@
  *                      advertises it under `remotes` as streamable-http and
  *                      lists its tools. The browser-relay caveat below applies
  *                      only when it is off.
+ * v1.2 | 2026-12-04 — Remote card tools carry title and annotations, so a
+ *                      client sees which tools write (send_enquiry) before
+ *                      connecting.
  *
  * WHAT THIS IS FOR
  * ----------------
@@ -160,7 +163,7 @@ class Mcp_Server_Card {
 			'capabilities'   => [
 				'tools' => array_map(
 					static function ( $tool ) {
-						return [ 'name' => $tool['name'], 'description' => $tool['description'] ];
+						return array_intersect_key( $tool, array_flip( [ 'name', 'title', 'description', 'annotations' ] ) );
 					},
 					Mcp_Server::tool_list()
 				),

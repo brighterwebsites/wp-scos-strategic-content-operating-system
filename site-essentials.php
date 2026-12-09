@@ -3,7 +3,7 @@
  * Plugin Name: Site Essentials
  * Plugin URI:  https://brighterwebsites.com.au
  * Description: Modular site management system - Performance, Analytics, SEO, and more
- * Version:     1.6.0
+ * Version:     1.6.1
  * Author:      Brighter Websites
  * Author URI:  https://brighterwebsites.com.au
  * License:     GPL-3.0-or-later
@@ -119,7 +119,7 @@ add_action( 'init', [ 'SE_Deployment_Check', 'init' ] );
  *
  * @since 1.0.0
  */
-define('SITE_ESSENTIALS_VERSION', '1.6.0');
+define('SITE_ESSENTIALS_VERSION', '1.6.1');
 
 /**
  * Site Essentials Base Path

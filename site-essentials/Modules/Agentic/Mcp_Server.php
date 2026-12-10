@@ -13,6 +13,8 @@
  * v1.4 | 2026-12-04 — Every tool has a title (one from its name when a plugin
  *                      leaves it out). Added tools can carry a 'catalog' key,
  *                      read by Ard_Catalog (catalog_tools()).
+ * v1.5 | 2026-12-10 — get_content: a page whose text couldn't be read is an
+ *                      error result, not an empty success.
  *
  * WHAT THIS IS FOR
  * ----------------
@@ -391,7 +393,20 @@ class Mcp_Server {
 					return new \WP_Error( 'missing_argument', 'A required argument is missing.' );
 				}
 				$query = array_intersect_key( $args, array_flip( (array) $def['query'] ) );
-				return self::rest( 'GET', '/' . Content_API::NAMESPACE . $path, $query );
+				$data = self::rest( 'GET', '/' . Content_API::NAMESPACE . $path, $query );
+
+				// A page whose text couldn't be read is a failed call, not an empty page.
+				if ( is_array( $data ) && false === ( $data['content_available'] ?? null ) ) {
+					return new \WP_Error(
+						'content_unavailable',
+						sprintf(
+							'%1$s has text, but it could not be read just now. Fetch %2$s for it, or call this again in a few minutes. Do not treat the page as empty.',
+							(string) ( $data['title'] ?? 'This page' ),
+							add_query_arg( 'format', 'md', (string) ( $data['url'] ?? home_url( '/' ) ) )
+						)
+					);
+				}
+				return $data;
 			};
 			$tools[] = $def;
 		}

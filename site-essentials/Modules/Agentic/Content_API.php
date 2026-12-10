@@ -2,8 +2,12 @@
 /**
  * Agentic — Content REST API
  *
- * v1.5 | 2026-12-03
+ * v1.6 | 2026-12-10
  *
+ * v1.6 | 2026-12-10 — /content/{slug} renders a builder page's Markdown on
+ *                      the first request when none is stored (Page_Markdown),
+ *                      so it no longer depends on Content Architecture being
+ *                      on. A failed render sets content_available: false.
  * v1.5 | 2026-12-03 — Search goes through Content_Search (#335): relevance
  *                      order instead of newest first, SEO fields searched,
  *                      noindex pages left out, plain-text titles, a snippet
@@ -221,11 +225,11 @@ class Content_API {
 		$content = self::strip_to_readable( $post->post_content );
 		$format  = 'text';
 
-		// Builder pages keep their body out of post_content. Use the Markdown the
-		// Content Architecture analysis rendered from the live page. Stored only:
-		// a public endpoint never triggers a render.
+		// Builder pages keep their body out of post_content. Use the Markdown
+		// rendered from the live page. When none is stored yet, Page_Markdown
+		// renders it once and keeps it (one attempt per post every 10 minutes).
 		if ( '' === $content ) {
-			$content = trim( (string) get_post_meta( $post->ID, 'scos_ca_content_md', true ) );
+			$content = \SiteEssentials\Core\Page_Markdown::get( (int) $post->ID, true );
 			$format  = '' !== $content ? 'markdown' : 'text';
 		}
 
@@ -241,9 +245,10 @@ class Content_API {
 			'format'         => $format,
 		];
 
-		// Not analysed yet: point agents at the Markdown version of the page.
+		// The render failed: say so plainly, and point at the Markdown version of the page.
 		if ( '' === $content ) {
-			$response['_note'] = 'This page\'s text isn\'t available here yet. Request the page URL with the Accept: text/markdown header, or add ?format=md, for its full readable text.';
+			$response['content_available'] = false;
+			$response['_note']             = 'This page has text, but it could not be read just now. Request the page URL with the Accept: text/markdown header, or add ?format=md, for its full readable text, or try again in a few minutes.';
 		}
 
 		return new \WP_REST_Response( $response, 200 );
@@ -356,7 +361,7 @@ class Content_API {
 	 * Strip shortcodes and HTML from post content for clean agent consumption.
 	 *
 	 * Builder pages (Breakdance) come back empty here. handle_content() then
-	 * uses the stored scos_ca_content_md instead.
+	 * uses the page's rendered Markdown (Page_Markdown) instead.
 	 *
 	 * @param  string $content Raw post_content.
 	 * @return string

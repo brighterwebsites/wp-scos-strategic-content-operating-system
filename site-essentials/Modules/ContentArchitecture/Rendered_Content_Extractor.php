@@ -21,6 +21,7 @@
  * //   redirects. A review CPT with no single page 301s to the homepage, and the
  * //   homepage text was being stored as each review's content.
  * //   Images: use data-src over a lazy-load data: placeholder; never emit data: URIs.
+ * // v1.3 | 2026-12-10 — forget(): drop a post's cached render (Page_Markdown).
  *
  * @package    SiteEssentials
  * @subpackage Modules\ContentArchitecture
@@ -125,6 +126,20 @@ class Rendered_Content_Extractor {
 		}
 
 		return $html;
+	}
+
+	/**
+	 * Drop the cached render for a post, so the next get_html() fetches the page.
+	 *
+	 * The cache key follows post_modified, which a builder save doesn't always move.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	public static function forget( $post_id ) {
+		$post = get_post( (int) $post_id );
+		if ( $post ) {
+			Cache_Helper::delete( 'rendered_html_' . $post->ID . '_' . md5( (string) $post->post_modified ), self::CACHE_GROUP );
+		}
 	}
 
 	/**

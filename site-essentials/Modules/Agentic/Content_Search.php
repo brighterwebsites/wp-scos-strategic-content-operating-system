@@ -3,6 +3,7 @@
  * Agentic — Content Search
  *
  * v1.0 | 2026-12-03
+ * v1.1 | 2026-12-10 — Body text is read through Page_Markdown.
  *
  * The one site search agents use. Called by GET /wp-json/scos/v1/search
  * (and so the MCP and WebMCP search_content tool, which call that route)
@@ -397,8 +398,9 @@ class Content_Search {
 	 * builder pages, else post_content without shortcodes or tags.
 	 */
 	private static function body( \WP_Post $post ): string {
-		$md = (string) get_post_meta( $post->ID, 'scos_ca_content_md', true );
-		if ( '' !== trim( $md ) ) {
+		// Stored only: a search never renders pages.
+		$md = \SiteEssentials\Core\Page_Markdown::get( (int) $post->ID );
+		if ( '' !== $md ) {
 			// Start after the H1: what comes before it is hero images and breadcrumbs.
 			if ( preg_match( '/^# .*$/m', $md, $h1, PREG_OFFSET_CAPTURE ) ) {
 				$md = substr( $md, $h1[0][1] + strlen( $h1[0][0] ) );

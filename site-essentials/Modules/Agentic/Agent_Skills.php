@@ -2,8 +2,9 @@
 /**
  * Agentic — Agent Skills Discovery (Cloudflare RFC v0.2.0)
  *
- * v1.1 | 2026-10-22
+ * v1.7 | 2026-12-10
  *
+ * v1.7 | 2026-12-10 — content-api and markdown-negotiation skills: /content/{slug} carries builder pages' text; content_available: false marks a failed read.
  * v1.3 | 2026-10-25 — enquiry-handoff skill: send it, confirmed by email, when that's on (#225).
  * v1.6 | 2026-11-30 — enquiry-handoff: on 429 scos_enquiry_already_sent, don't resend or fall back to the link.
  * v1.5 | 2026-11-30 — content-api skill lists the v2 purpose / intent values (#170).
@@ -261,11 +262,13 @@ post, not that it is uncategorised by design.
 
 `GET /content/{slug}` — full record. Take `slug` from a search or list result.
 
-**Important:** this site is built with the Breakdance page builder, which stores
-layout outside WordPress's `post_content`. Those pages return an empty `content`
-field and a `_note` explaining so. When you see that, fetch the page's `url`
-with an `Accept: text/markdown` header instead — see the
-`markdown-negotiation` skill. Do not conclude the page is empty.
+`content` is the page's full text. `format` says whether it is `markdown`
+(pages built in the page builder) or `text`.
+
+If a record has `content_available: false`, the page has text but it could not
+be read just then. Fetch the page's `url` with an `Accept: text/markdown`
+header instead (see the `markdown-negotiation` skill), or ask again in a few
+minutes. Do not conclude the page is empty.
 
 ## Health
 
@@ -323,11 +326,10 @@ Response headers worth reading:
 Use this for **page text**. Use the REST API (see the `content-api` skill) for
 **finding pages and reading their metadata**.
 
-The two are complementary, and specifically: pages built with Breakdance return
-an empty `content` field from `/content/{slug}` because the builder stores
-layout outside `post_content`. Markdown negotiation renders the actual page, so
-it works on every page regardless of how it was built. If the REST API hands you
-an empty `content` and a `_note`, this is what it is pointing you at.
+The two are complementary. `/content/{slug}` returns the same page text as JSON.
+Markdown negotiation renders the actual page on request, so it works on every
+page however it was built. If the REST API hands you `content_available: false`
+and a `_note`, this is what it is pointing you at.
 
 ## Manual testing
 

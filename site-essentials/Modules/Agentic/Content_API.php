@@ -235,6 +235,7 @@ class Content_API {
 			'type'           => $post->post_type,
 			'url'            => get_permalink( $post ),
 			'published_date' => get_the_date( 'Y-m-d', $post ),
+			'modified_date'  => get_the_modified_date( 'Y-m-d', $post ),
 			'purpose'        => self::ca_value( $post, 'purpose' ),
 			'intent'         => self::ca_value( $post, 'intent' ),
 			'content'        => $content,

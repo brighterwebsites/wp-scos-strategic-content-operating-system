@@ -550,6 +550,7 @@ class OpenAPI_Spec {
 				'type'           => [ 'type' => 'string' ],
 				'url'            => [ 'type' => 'string', 'format' => 'uri' ],
 				'published_date' => [ 'type' => 'string', 'format' => 'date' ],
+				'modified_date'  => [ 'type' => 'string', 'format' => 'date', 'description' => 'When the item was last changed. Use this, not published_date, to judge how current it is.' ],
 				'purpose'        => [ 'type' => 'string' ],
 				'intent'         => [ 'type' => 'string' ],
 				'content'        => [

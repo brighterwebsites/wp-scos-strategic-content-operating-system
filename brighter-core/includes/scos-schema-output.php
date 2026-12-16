@@ -21,6 +21,8 @@
  * v1.11 | 2026-11-30 — v2 purpose keys (#170): purpose read through Meta_Fields::normalise()
  *                      (service / product). Singular pages with purpose collection are typed
  *                      CollectionPage and about-brand AboutPage, unless custom schema has that type.
+ * v1.12 | 2026-12-16 — Module tokens (bw_schema_resolve_variable filter) resolve in site-only
+ *                      blocks too, so %%_scos_aggregate_rating_json%% works in Local Business.
  *
  * Outputs consolidated @graph schema for all page types.
  * Uses template_redirect to ensure WordPress conditionals work.
@@ -412,9 +414,11 @@ function bw_schema_resolve_variable($name, $post_id) {
         return $val === '' ? '' : (string) $val;
     }
 
-    // Post-level (require valid post)
+    // Post-level (require valid post). Site-only blocks (Local Business) have no
+    // post: module tokens still get a chance, with post ID 0, so a site-wide
+    // token such as _scos_aggregate_rating_json resolves there.
     if (!$post_id || !get_post_status($post_id)) {
-        return '';
+        return apply_filters('bw_schema_resolve_variable', '', $name, 0);
     }
 
     // Standard WP post fields

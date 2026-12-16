@@ -3,9 +3,11 @@
  * Brighter Tools: Image Optimisation Settings (Admin UI)
  * 
  * File: brighter-support-image-settings.php
- * Version: 4.3.1
+ * Version: 4.3.2
  *
  * Changelog:
+ * 4.3.2 - FIXED LiteSpeed/ShortPixel compat status: the green tick showed whenever
+ *         SHORTPIXEL_USE_DOUBLE_WEBP_EXTENSION was defined, even as false. It now checks the value.
  * 4.3.1 - REMOVED dead og:logo wp_head hook: read get_option('your_logo_option'), which is
  *         never set anywhere in the codebase, so it has never output anything. og:logo is not
  *         a standard Open Graph property; the business logo is already output as the
@@ -165,8 +167,12 @@ add_action('admin_init', function () {
         echo '<label><input type="checkbox" name="brighter_shortpixel_litespeed_compat" value="1" ' . checked(1, $enabled, false) . '> Make LiteSpeed Cache compatible with ShortPixel to serve WebP images</label>';
         echo '<p class="description">Adds <code>add_filter(\'shortpixel/image/filecheck\', \'__return_true\')</code> so LiteSpeed Cache\'s WebP serving finds ShortPixel-generated WebP files.</p>';
         if ($enabled) {
-            if (defined('SHORTPIXEL_USE_DOUBLE_WEBP_EXTENSION')) {
-                echo '<p class="description" style="color:#1a7f37;">&#10003; <code>SHORTPIXEL_USE_DOUBLE_WEBP_EXTENSION</code> is defined in wp-config.php.</p>';
+            // Check the value, not just that it is defined: define(..., false) is not set up.
+            if (defined('SHORTPIXEL_USE_DOUBLE_WEBP_EXTENSION') && SHORTPIXEL_USE_DOUBLE_WEBP_EXTENSION) {
+                echo '<p class="description" style="color:#1a7f37;">&#10003; <code>SHORTPIXEL_USE_DOUBLE_WEBP_EXTENSION</code> is set to true in wp-config.php.</p>';
+            } elseif (defined('SHORTPIXEL_USE_DOUBLE_WEBP_EXTENSION')) {
+                echo '<p class="description" style="color:#b32d2e;"><strong>Setup incomplete:</strong> <code>SHORTPIXEL_USE_DOUBLE_WEBP_EXTENSION</code> is defined in wp-config.php but set to <code>' . esc_html(var_export(SHORTPIXEL_USE_DOUBLE_WEBP_EXTENSION, true)) . '</code>. Change it to:</p>';
+                echo '<p class="description"><code>define(\'SHORTPIXEL_USE_DOUBLE_WEBP_EXTENSION\', true);</code></p>';
             } else {
                 echo '<p class="description" style="color:#b32d2e;"><strong>Setup incomplete:</strong> add this to wp-config.php to finish enabling this feature:</p>';
                 echo '<p class="description"><code>define(\'SHORTPIXEL_USE_DOUBLE_WEBP_EXTENSION\', true);</code></p>';

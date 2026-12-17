@@ -10,7 +10,6 @@
  * @version    1.7
  * @since      1.0.0
  *
- * v1.8 | 2026-12-18 — Settings: old ?tab=ai-keys links land on Modules (#134).
  * v1.7 | 2026-11-11 — Commerce page (Site Essentials › Commerce) when the Commerce
  *                      module is active; the module renders and saves it.
  * v1.6 | 2026-11-07 — save_cpt_settings() stores FAQ single pages on/off + single redirect

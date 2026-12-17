@@ -2,6 +2,7 @@
 /**
  * Agentic — API Catalog (RFC 9727)
  *
+ * v1.1 | 2026-12-16 — service-desc type is application/openapi+json;version=3.1.
  * v1.0 | 2026-08-04
  *
  * WHAT THIS IS FOR
@@ -110,7 +111,9 @@ class Api_Catalog {
 			'service-desc' => [
 				[
 					'href' => OpenAPI_Spec::get_spec_url(),
-					'type' => 'application/vnd.oai.openapi+json;version=3.1',
+					// The type draft-ietf-httpapi-rest-api-mediatypes registers;
+					// application/vnd.oai.openapi+json is its deprecated alias.
+					'type' => 'application/openapi+json;version=3.1',
 				],
 			],
 

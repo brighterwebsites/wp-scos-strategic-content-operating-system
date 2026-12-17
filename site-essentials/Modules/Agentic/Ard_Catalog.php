@@ -2,6 +2,8 @@
 /**
  * Agentic — ARD catalog (Agentic Resource Discovery) — EXPERIMENTAL
  *
+ * v2.1 | 2026-12-16 — ard.json is served as application/ard+json (the type the IETF
+ *                      drafts register); OpenAPI entries use application/openapi+json.
  * v2.0 | 2026-12-04 — One entry per job an agent can do (search and read; contact),
  *                      not per file. Queries come from Business Info (category,
  *                      offering, city) instead of the business name, with a
@@ -52,7 +54,17 @@
  * The same document is served at two paths:
  *   /.well-known/ard.json         current spec path (Lighthouse main reads it)
  *   /.well-known/ai-catalog.json  legacy path (isitagentready, Lighthouse 13.5)
- * with Access-Control-Allow-Origin: * as the checkers expect. Top-level keys
+ * with Access-Control-Allow-Origin: * as the checkers expect. ard.json is
+ * application/ard+json: draft-bu-dawn-ard-discovery registers it and a client
+ * following the draft treats any other type as no manifest (v0.91 clients and
+ * Lighthouse don't check). The legacy path stays application/json, which is
+ * what its checkers were written against.
+ *
+ * An OpenAPI entry's type is application/openapi+json. Registries match type
+ * as a literal filter key. That is the type draft-ietf-httpapi-rest-api-mediatypes
+ * registers; application/vnd.oai.openapi+json is its deprecated, unregistered
+ * alias, and the ardregistry.net validator flags it as unknown. No version
+ * parameter: the same validator rejects ";version=3.1". Top-level keys
  * are limited to the three Lighthouse 13.5 accepts. Entries add description
  * and capabilities (in the v0.91 entry schema): check a site in PageSpeed
  * Insights before turning this on across the fleet, in case 13.5 rejects them.
@@ -105,7 +117,7 @@ class Ard_Catalog {
 
 		return [
 			'content' => wp_json_encode( self::build(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ),
-			'type'    => 'application/json',
+			'type'    => 'ard.json' === $path ? 'application/ard+json' : 'application/json',
 			'headers' => [ 'Access-Control-Allow-Origin' => '*' ],
 		];
 	}
@@ -238,7 +250,7 @@ class Ard_Catalog {
 		return array_filter( [
 			'identifier'            => $id,
 			'displayName'           => $display,
-			'type'                  => $mcp ? 'application/mcp-server-card+json' : 'application/vnd.oai.openapi+json',
+			'type'                  => $mcp ? 'application/mcp-server-card+json' : 'application/openapi+json',
 			'url'                   => $mcp ? Mcp_Server_Card::get_url() : OpenAPI_Spec::get_spec_url(),
 			'description'           => $description,
 			'capabilities'          => array_values( $capabilities ),

@@ -10,6 +10,8 @@
  * @version    1.7
  * @since      1.0.0
  *
+ * v1.8 | 2026-12-18 — Performance page slug is site-essentials-performance; the old
+ *                      site-essentials-essentials slug redirects to it (#122).
  * v1.7 | 2026-11-11 — Commerce page (Site Essentials › Commerce) when the Commerce
  *                      module is active; the module renders and saves it.
  * v1.6 | 2026-11-07 — save_cpt_settings() stores FAQ single pages on/off + single redirect
@@ -63,7 +65,14 @@ class Admin_UI {
      */
     const PAGE_SLUG = 'site-essentials';
     const SEO_PAGE_SLUG = 'site-essentials-seo';
-    const ESSENTIALS_PAGE_SLUG = 'site-essentials-essentials';
+    const ESSENTIALS_PAGE_SLUG = 'site-essentials-performance';
+
+    /**
+     * The Performance page's slug before #122. Requests for it are redirected.
+     *
+     * @var string
+     */
+    const LEGACY_ESSENTIALS_PAGE_SLUG = 'site-essentials-essentials';
     const CPT_PAGE_SLUG = 'site-essentials-cpt';
     const BUSINESS_INFO_PAGE_SLUG = 'site-essentials-business-info';
     const SETTINGS_PAGE_SLUG = 'site-essentials-settings';
@@ -100,6 +109,9 @@ class Admin_UI {
         // Register all hooks immediately in constructor
         // This ensures hooks are registered before WordPress processes them
         add_action('admin_menu', [$this, 'add_admin_menu']);
+        // On admin_menu, not admin_init: WordPress refuses an unregistered page slug
+        // straight after admin_menu, before admin_init runs.
+        add_action('admin_menu', [$this, 'maybe_redirect_legacy_performance_page']);
         add_action('admin_init', [$this, 'maybe_redirect_disabled_seo_page'], 0);
         add_action('admin_init', [$this, 'maybe_redirect_legacy_brighter_schema_page'], 0);
         add_action('admin_init', [$this, 'register_settings']);
@@ -124,6 +136,31 @@ class Admin_UI {
         add_action('admin_post_scos_save_agentic',            [$this, 'save_agentic_settings']);
         // Asset Preload form POSTs to the Performance page URL (not admin-post) so save is handled here
         add_action('admin_init', [$this, 'maybe_save_asset_preload'], 1);
+    }
+
+    /**
+     * Old links to the Performance page (bookmarks, ntfy notifications, docs) → its new slug.
+     *
+     * @return void
+     */
+    public function maybe_redirect_legacy_performance_page() {
+        if ( empty( $_GET['page'] ) || ! is_string( $_GET['page'] ) ) {
+            return;
+        }
+        if ( self::LEGACY_ESSENTIALS_PAGE_SLUG !== sanitize_key( wp_unslash( $_GET['page'] ) ) ) {
+            return;
+        }
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+
+        $args = [ 'page' => self::ESSENTIALS_PAGE_SLUG ];
+        if ( ! empty( $_GET['tab'] ) && is_string( $_GET['tab'] ) ) {
+            $args['tab'] = sanitize_key( wp_unslash( $_GET['tab'] ) );
+        }
+
+        wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php' ) ), 301 );
+        exit;
     }
 
     /**

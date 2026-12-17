@@ -6,6 +6,8 @@
  * v1.1 | 2026-11-30 — purpose / intent values in the tool descriptions are the v2 keys (#170).
  * v1.2 | 2026-11-30 — Optional `type` filter (post type) on search, list and get_content;
  *                      tools cover every post type the site's search shows.
+ * v1.4 | 2026-12-17 — Optional `topic` filter on search and list, offered only when the
+ *                      site has topics with readable items (Content_Topics).
  * v1.3 | 2026-12-04 — Every tool has a title (MCP clients and the Claude
  *                      directory list tools by it). The JS executors ignore it.
  *
@@ -68,11 +70,24 @@ class WebMCP_Tools {
 			'description' => 'Optional. Limit to one kind of item: ' . implode( ', ', $kinds ) . '.',
 		];
 
+		// Topics, when the site has any with items agents can read.
+		$topics = array_slice( Content_Topics::all(), 0, 40 );
+		$topic  = $topics ? [
+			'topic' => [
+				'type'        => 'string',
+				'description' => 'Optional. Limit to one topic, by its slug. Topics: ' . implode( ', ', array_column( $topics, 'slug' ) ) . '.',
+			],
+		] : [];
+		$by     = $topics
+			? 'kind of item (type), content type (purpose), search intent or topic'
+			: 'kind of item (type), content type (purpose) or search intent';
+		$fields = $topics ? 'purpose, intent and topics' : 'purpose and intent';
+
 		$tools = [
 			[
 				'name'        => 'search_content',
 				'title'       => 'Search the site',
-				'description' => sprintf( "Search %s's pages, articles and other published items (%s) by keyword, optionally filtered by kind of item (type), content type (purpose) or search intent. Returns title, slug, type, excerpt, url, purpose and intent for each match.", $site, implode( ', ', $labels ) ),
+				'description' => sprintf( "Search %s's pages, articles and other published items (%s) by keyword, optionally filtered by %s. Returns title, slug, type, excerpt, url, %s for each match.", $site, implode( ', ', $labels ), $by, $fields ),
 				'inputSchema' => [
 					'type'       => 'object',
 					'properties' => [
@@ -80,29 +95,29 @@ class WebMCP_Tools {
 						'type'    => $type,
 						'purpose' => $purpose,
 						'intent'  => $intent,
-					],
+					] + $topic,
 					'required'   => [ 'query' ],
 				],
 				'base'        => $base,
 				'path'        => '/search',
-				'query'       => [ 'query', 'type', 'purpose', 'intent' ],
+				'query'       => [ 'query', 'type', 'purpose', 'intent', 'topic' ],
 				'annotations' => $ro,
 			],
 			[
 				'name'        => 'list_content',
 				'title'       => 'List published content',
-				'description' => sprintf( 'List published content on %s (newest first, up to 100), optionally filtered by kind of item (type), content type (purpose) or search intent. Use this to see what exists before drilling into one item.', $site ),
+				'description' => sprintf( 'List published content on %s (newest first, up to 100), optionally filtered by %s. Use this to see what exists before drilling into one item.', $site, $by ),
 				'inputSchema' => [
 					'type'       => 'object',
 					'properties' => [
 						'type'    => $type,
 						'purpose' => $purpose,
 						'intent'  => $intent,
-					],
+					] + $topic,
 				],
 				'base'        => $base,
 				'path'        => '/list',
-				'query'       => [ 'type', 'purpose', 'intent' ],
+				'query'       => [ 'type', 'purpose', 'intent', 'topic' ],
 				'annotations' => $ro,
 			],
 			[

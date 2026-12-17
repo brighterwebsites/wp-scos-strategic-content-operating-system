@@ -3,6 +3,7 @@
  * Agentic — Search for Agents (/.well-known/search)
  *
  * v1.0 | 2026-12-03
+ * v1.1 | 2026-12-17 — Each result names its topics.
  *
  * GET /.well-known/search?q={query} answers with Markdown search results, so
  * an agent can search the whole site in one request instead of crawling it.
@@ -133,6 +134,9 @@ class Search_For_Agents {
 			$meta = [ 'Type: ' . self::singular( $item['type'], $labels ) ];
 			if ( '' !== $item['purpose'] ) {
 				$meta[] = 'Purpose: ' . $item['purpose'];
+			}
+			if ( ! empty( $item['topics'] ) ) {
+				$meta[] = 'Topics: ' . self::inline( implode( ', ', array_column( $item['topics'], 'name' ) ) );
 			}
 			$meta[] = 'Relevance: ' . number_format( min( 1, $result['score'] / $top ), 2 );
 

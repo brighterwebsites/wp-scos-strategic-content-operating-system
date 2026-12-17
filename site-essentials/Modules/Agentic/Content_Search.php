@@ -4,6 +4,7 @@
  *
  * v1.0 | 2026-12-03
  * v1.1 | 2026-12-10 — Body text is read through Page_Markdown.
+ * v1.2 | 2026-12-17 — Results carry their topics; optional `topic` filter (Content_Topics).
  *
  * The one site search agents use. Called by GET /wp-json/scos/v1/search
  * (and so the MCP and WebMCP search_content tool, which call that route)
@@ -69,6 +70,7 @@ class Content_Search {
 	 *     @type string[] $types   Post types (default: Content_API::post_types()).
 	 *     @type string   $purpose scos_ca_purpose filter (old or v2 key).
 	 *     @type string   $intent  scos_ca_intent filter (old or v2 key).
+	 *     @type int      $topic   scos_topic term ID to limit to (0 = any).
 	 *     @type int      $limit   Results to return (1–50, default 20).
 	 * }
 	 * @return \WP_Post[]
@@ -105,6 +107,11 @@ class Content_Search {
 			(string) ( $args['purpose'] ?? '' ),
 			(string) ( $args['intent'] ?? '' )
 		);
+
+		$topic = (int) ( $args['topic'] ?? 0 );
+		if ( $topic > 0 && Content_Topics::available() ) {
+			$base['tax_query'] = Content_Topics::tax_query( $topic ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+		}
 
 		// 1. WordPress's own search, in its relevance order.
 		$wp_ids = get_posts( $base + [
@@ -173,7 +180,7 @@ class Content_Search {
 	 * @return array
 	 */
 	public static function format( \WP_Post $post, string $query = '' ): array {
-		return [
+		$item = [
 			'title'   => self::plain( get_the_title( $post ) ),
 			'slug'    => $post->post_name,
 			'type'    => $post->post_type,
@@ -183,6 +190,13 @@ class Content_Search {
 			'purpose' => self::ca_value( $post, 'purpose' ),
 			'intent'  => self::ca_value( $post, 'intent' ),
 		];
+
+		// Only on sites that have topics (Content Architecture on).
+		if ( Content_Topics::available() ) {
+			$item['topics'] = Content_Topics::for_post( $post );
+		}
+
+		return $item;
 	}
 
 	/**

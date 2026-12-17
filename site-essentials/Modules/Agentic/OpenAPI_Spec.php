@@ -4,6 +4,7 @@
  *
  * v1.1 | 2026-10-22
  *
+ * v1.9 | 2026-12-17 — topic parameter on search and list; topics on results; content_topics in site-info.
  * v1.8 | 2026-12-03 — /search: best match first, limit parameter, snippet field (#335).
  * v1.7 | 2026-11-30 — type parameter (post type) on search, list and content; summaries carry type.
  * v1.6 | 2026-11-30 — purpose / intent enums and fallbacks are the v2 keys (#170).
@@ -152,6 +153,7 @@ class OpenAPI_Spec {
 					'purpose' => self::param_purpose(),
 					'intent'  => self::param_intent(),
 					'type'    => self::param_type(),
+					'topic'   => self::param_topic(),
 				],
 			],
 		];
@@ -176,6 +178,7 @@ class OpenAPI_Spec {
 					[ '$ref' => '#/components/parameters/type' ],
 					[ '$ref' => '#/components/parameters/purpose' ],
 					[ '$ref' => '#/components/parameters/intent' ],
+					[ '$ref' => '#/components/parameters/topic' ],
 					[
 						'name'        => 'limit',
 						'in'          => 'query',
@@ -211,6 +214,7 @@ class OpenAPI_Spec {
 					[ '$ref' => '#/components/parameters/type' ],
 					[ '$ref' => '#/components/parameters/purpose' ],
 					[ '$ref' => '#/components/parameters/intent' ],
+					[ '$ref' => '#/components/parameters/topic' ],
 				],
 				'responses'   => [
 					'200' => [
@@ -478,6 +482,16 @@ class OpenAPI_Spec {
 		];
 	}
 
+	private static function param_topic(): array {
+		return [
+			'name'        => 'topic',
+			'in'          => 'query',
+			'required'    => false,
+			'description' => 'Limit to one topic, by slug (a name works too). The topics that have readable items are listed as content_topics in /site-info; a parent topic includes its child topics. An unknown topic is a 400 that lists the ones available.',
+			'schema'      => [ 'type' => 'string' ],
+		];
+	}
+
 	private static function param_intent(): array {
 		return [
 			'name'        => 'intent',
@@ -537,6 +551,7 @@ class OpenAPI_Spec {
 				'snippet' => [ 'type' => 'string', 'description' => '/search only: up to ~240 characters of the body around the first matching word. Empty when the words are only in the title or SEO fields.' ],
 				'purpose' => [ 'type' => 'string', 'description' => 'Empty when unset on the post.' ],
 				'intent'  => [ 'type' => 'string', 'description' => 'Empty when unset on the post.' ],
+				'topics'  => self::schema_topics(),
 			],
 		];
 	}
@@ -553,6 +568,7 @@ class OpenAPI_Spec {
 				'modified_date'  => [ 'type' => 'string', 'format' => 'date', 'description' => 'When the item was last changed. Use this, not published_date, to judge how current it is.' ],
 				'purpose'        => [ 'type' => 'string' ],
 				'intent'         => [ 'type' => 'string' ],
+				'topics'         => self::schema_topics(),
 				'content'        => [
 					'type'        => 'string',
 					'description' => 'The page text: plain text from post content, or Markdown rendered from the live page for builder pages (see format).',
@@ -581,7 +597,35 @@ class OpenAPI_Spec {
 				'location'    => [ 'type' => 'string' ],
 				'services'    => [ 'type' => 'array', 'items' => [ 'type' => 'string' ] ],
 				'topics'      => [ 'type' => 'array', 'items' => [ 'type' => 'string' ] ],
+				'content_topics' => [
+					'type'        => 'array',
+					'description' => 'Topics that have at least one readable item, most items first. Pass a slug as `topic` to /search or /list. Absent on sites without topics.',
+					'items'       => [
+						'type'       => 'object',
+						'properties' => [
+							'slug'   => [ 'type' => 'string' ],
+							'name'   => [ 'type' => 'string' ],
+							'count'  => [ 'type' => 'integer', 'description' => 'Published, readable items in the topic and its child topics.' ],
+							'parent' => [ 'type' => 'string', 'description' => 'Slug of the parent topic, when there is one.' ],
+						],
+					],
+				],
 				'url'         => [ 'type' => 'string', 'format' => 'uri' ],
+			],
+		];
+	}
+
+	/** The topics on one item. Absent on sites without topics. */
+	private static function schema_topics(): array {
+		return [
+			'type'        => 'array',
+			'description' => 'The item\'s topics. Empty when it has none; absent on sites without topics.',
+			'items'       => [
+				'type'       => 'object',
+				'properties' => [
+					'slug' => [ 'type' => 'string', 'description' => 'Pass as `topic` to /search or /list.' ],
+					'name' => [ 'type' => 'string' ],
+				],
 			],
 		];
 	}

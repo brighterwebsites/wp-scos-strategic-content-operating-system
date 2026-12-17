@@ -10,6 +10,7 @@
  * @version    1.7
  * @since      1.0.0
  *
+ * v1.8 | 2026-12-18 — Settings: old ?tab=ai-keys links land on Modules (#134).
  * v1.7 | 2026-11-11 — Commerce page (Site Essentials › Commerce) when the Commerce
  *                      module is active; the module renders and saves it.
  * v1.6 | 2026-11-07 — save_cpt_settings() stores FAQ single pages on/off + single redirect
@@ -578,6 +579,11 @@ class Admin_UI {
         }
 
         $active_tab = isset($_GET['tab']) ? sanitize_key($_GET['tab']) : 'modules';
+
+        // The AI Providers tab was removed (#134); old links land on Modules.
+        if ( 'ai-keys' === $active_tab ) {
+            $active_tab = 'modules';
+        }
 
         include SITE_ESSENTIALS_PATH . 'Views/settings-page.php';
     }

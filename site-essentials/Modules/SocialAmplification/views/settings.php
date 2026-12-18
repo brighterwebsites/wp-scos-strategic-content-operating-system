@@ -12,6 +12,7 @@
  *                      unused on all sites).
  * v1.4 | 2026-11-27 — Knowledge file tiles open through the logged-in viewer (#249).
  * v1.5 | 2026-11-28 — "Don't use post image attachments" removed (global and per type): it did nothing (#256).
+ * v1.6 | 2026-12-18 — Auto-amplify note no longer names a provider or links the removed AI tab (#134).
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -329,9 +330,7 @@ $page_url = admin_url( 'admin.php?page=site-essentials-social-amplification' );
                   <?php esc_html_e( 'Automatically amplify when a Projects post is published', 'site-essentials' ); ?>
                 </label>
                 <p class="description">
-                  <?php esc_html_e( 'Automatically amplifies any published post where "Social Amplification" is checked in the Optimization Progress field, and amplification has not yet run. Requires Postly API key, Workspace ID, and Anthropic API key (in', 'site-essentials' ); ?>
-                  <a href="<?php echo esc_url( admin_url( 'admin.php?page=site-essentials-settings&tab=ai-keys' ) ); ?>"><?php esc_html_e( 'Settings &rarr; AI API Keys', 'site-essentials' ); ?></a>)
-                  <?php esc_html_e( 'to be configured.', 'site-essentials' ); ?>
+                  <?php esc_html_e( 'Automatically amplifies any published post where "Social Amplification" is checked in the Optimization Progress field, and amplification has not yet run. Requires a Postly API key and Workspace ID, and a connected AI provider approved for Site Essentials.', 'site-essentials' ); ?>
                 </p>
               </td>
             </tr>

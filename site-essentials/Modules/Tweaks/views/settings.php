@@ -49,7 +49,7 @@ $groups = [
                     sprintf(
                         /* translators: 1: asset-preloading tab URL, 2: font optimisation guide URL */
                         __( 'Dequeues and strips all <code>fonts.googleapis.com</code> stylesheet links from the page — including Breakdance\'s font handle. Use when you self-host fonts or no longer need Google Fonts loaded by your theme or page builder.<br><br>For self-hosted fonts: add woff2 preload tags in <a href="%1$s">Asset Preloading &rarr; Font Preload</a>.<br><br><strong>LiteSpeed Cache recommended settings when this is ON:</strong> Remove Google Fonts &rarr; ON (removes the stylesheet request) &bull; Load Google Fonts Asynchronously &rarr; OFF (prevents fonts.googleapis.com being re-injected via LiteSpeed\'s own pipeline).<br><br><a href="%2$s" target="_blank" rel="noopener noreferrer">Full guide: Breakdance + LiteSpeed + Google Font Optimisation Best Practice</a>', 'site-essentials' ),
-                        esc_url( admin_url( 'admin.php?page=site-essentials-essentials&tab=asset-preloading#font-preload' ) ),
+                        esc_url( admin_url( 'admin.php?page=site-essentials-performance&tab=asset-preloading#font-preload' ) ),
                         'https://brighterwebsites.com.au/software/performance/font-optimisation/'
                     ),
                     [ 'code' => [], 'strong' => [], 'em' => [], 'br' => [], 'a' => [ 'href' => [], 'target' => [], 'rel' => [] ] ]

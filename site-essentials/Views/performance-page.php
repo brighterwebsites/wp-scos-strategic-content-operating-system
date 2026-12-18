@@ -203,7 +203,7 @@ elseif ( $active_tab === 'asset-preloading' ) :
 			</div>
 		<?php endif; ?>
 
-		<?php $asset_preload_url = admin_url( 'admin.php?page=site-essentials-essentials&tab=asset-preloading' ); ?>
+		<?php $asset_preload_url = admin_url( 'admin.php?page=site-essentials-performance&tab=asset-preloading' ); ?>
 
 		<!-- Card 1: Google Fonts Preload -->
 		<div class="scos-card">

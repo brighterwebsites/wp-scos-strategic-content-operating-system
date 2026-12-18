@@ -1,58 +1,67 @@
-# Strategic Content Operating System (SCOS)
+# SCOS: Strategic Content Operating System for WordPress
 
-WordPress MU plugin stack that implements the [Website-First Blueprint](https://github.com/brighterwebsites/brighter-frameworks-docs) and [ALTC](https://brighterwebsites.com.au/altc-framework/) at the infrastructure level: content strategy, SEO, schema, evidence relationships, analytics, amplification and agent access built into how the site runs.
+SCOS is a WordPress extension for local service businesses. It connects content strategy, technical SEO, structured data, reviews, projects, analytics and content distribution. Its customer-facing tools let AI assistants find services, read published information and help customers make enquiries.
 
-**Repository:** `wp-scos-strategic-content-operating-system`  
-**Status:** Production  
-**Components:** `site-essentials/` (modular, current) and `brighter-core/` (legacy, being migrated)
+Brighter Websites develops and deploys SCOS as a modular set of WordPress must-use (MU) plugins. The modules and public tools available on each site depend on its configuration.
 
----
+Brighter Websites uses [Evidence SEO](https://brighterwebsites.com.au/evidence-seo-framework/) to decide what to record about a site's content and how to use it. SCOS supplies the WordPress features that support that work.
 
-## Documentation
+## How the pieces work together
 
-- **User documentation** (module guides, overview, stack): [brighterwebsites.com.au/software/scos/](https://brighterwebsites.com.au/software/scos/)
-- **Framework concepts** (ALTC, Website-First Blueprint, terminology): [brighter-frameworks-docs](https://github.com/brighterwebsites/brighter-frameworks-docs)
-- **Developer rules** for this repo: [`CLAUDE.md`](CLAUDE.md) covers ways of working, code standards, key naming, the admin design system and AI integration
-- **Module specs:** `SPEC.md` beside the module it describes, where a module has contracts worth writing down
-- **Backlog:** [GitHub Issues](https://github.com/brighterwebsites/wp-scos-strategic-content-operating-system/issues)
+Take a business that offers several related services. A website designer can classify each service page by topic, purpose and search intent, connect it to relevant projects, reviews and FAQs, and reuse the business details in a linked JSON-LD graph.
 
----
+A customer's assistant can then look for services on a particular topic, read the relevant page and check what the business needs for an enquiry. Depending on the site and the assistant, it can prepare a form for the customer to review or submit an enquiry with their permission.
 
-## What SCOS does
+The same content supports several jobs.
 
-A Strategic Content Operating System is website infrastructure where content strategy, technical SEO, structured data, evidence and amplification are structural, not bolted on with separate tools and manual processes.
+| Job | What SCOS provides |
+|---|---|
+| Plan and maintain content | Topics, clusters, intent, purpose, service pathways, content analysis and an inventory of published content |
+| Manage search visibility | SEO titles and descriptions, canonicals, robots controls, redirects and sitemaps |
+| Show evidence | Reusable projects, reviews and FAQs, with relationships to the content they support |
+| Describe the business | Central business information, site-wide schema templates and page-specific structured data |
+| Reach and measure audiences | Social distribution workflows, GA4 event context and measurement tools |
+| Support customer enquiries | Public content tools, agent discovery, form preparation and configurable enquiry submission |
+| Operate managed sites | Agency settings, client onboarding, performance controls, email delivery and WordPress utilities |
 
-In practice:
+## Customer-facing agent tools
 
-- Per-page strategy is machine-readable (the [Content Architecture Record](#content-architecture-record-car))
-- Technical SEO is handled in-plugin: meta, canonicals, robots, sitemaps, redirections, archive control
-- Schema is generated from data already captured elsewhere
-- Evidence post types (Reviews, Projects, FAQ) support E-E-A-T
-- GA4 reads the Content Architecture Record for cluster, topic and maturity dimensions
-- AI agents can discover the site, read its content as plain text and call SCOS abilities
+A site can offer several interfaces. Each depends on the enabled features.
 
----
+| Interface | What it offers |
+|---|---|
+| Discovery | Links and machine-readable descriptions that point to content, search and available tools. Options include `llms.txt`, an Agentic Resource Discovery (ARD) catalogue and an MCP server card |
+| Public REST API | Under `/wp-json/scos/v1/`: read site information, search, list content or retrieve an item by slug and type. Enquiry routes depend on site settings |
+| Remote Model Context Protocol (MCP) | A compatible client can connect to `/wp-json/scos/v1/mcp` to list and call the available tools |
+| WebMCP | A supporting browser can expose tools registered by the current page, including eligible forms |
 
-## Plugin structure
+### Try a read-only lookup
 
-```
-wp-scos-strategic-content-operating-system/
-├── site-essentials.php          # Site Essentials loader (version lives here)
-├── brighter-core-loader.php     # Legacy brighter-core loader
-├── site-essentials/             # Current architecture: build here
-│   ├── Core/                    # Admin UI, settings, module loader, abilities base, WP-CLI
-│   ├── Modules/                 # Feature modules (see table below)
-│   ├── Views/                   # Shared admin views
-│   └── assets/                  # Design tokens and shared admin CSS/JS
-├── brighter-core/               # Legacy: being migrated to site-essentials
-│   └── includes/                # CAR injection, schema output, token REST API, ntfy
-├── design-set/                  # Admin design system reference and snippets
-└── scripts/                     # Deploy script and test scripts
-```
+On a site with the Agentic module and topic data, follow these requests in order. Replace the values in braces with results from the previous step.
 
-New features go in `site-essentials/` unless the migration cost says otherwise. See `CLAUDE.md` Section 4.
+1. `GET /wp-json/scos/v1/site-info` lists available topics under `content_topics` when present.
+2. `GET /wp-json/scos/v1/list?purpose=service&topic={topic-slug}` lists services in the selected topic.
+3. `GET /wp-json/scos/v1/content/{slug}?type={type}` retrieves the selected item.
 
----
+If the site has no topics, omit the topic filter. Listing by classification can find a service even when a keyword search misses it.
+
+See the [Brighter Websites agent guide](https://brighterwebsites.com.au/mcp/) for a working example. Tool selection and execution vary by client, mode and permissions. Preparing an enquiry link leaves submission to the customer.
+
+## Repository map
+
+This repository contains two MU plugin loaders. Site Essentials is the home for new development. Brighter Core still supplies functions used by existing sites during migration.
+
+| Path | Responsibility |
+|---|---|
+| `site-essentials.php` | Loads shared services and registers modules. The plugin version lives here |
+| `site-essentials/Core/` | Settings, administration, agency controls, the abilities base classes and WP-CLI commands |
+| `site-essentials/Modules/` | Feature modules (see below) |
+| `site-essentials/assets/` | Design tokens and shared admin CSS and JS |
+| `brighter-core-loader.php` and `brighter-core/` | Existing schema graph output, shortcodes, monitoring and the legacy token API |
+| `design-set/` | Admin design system reference and snippets |
+| `scripts/` | Deploy script and test scripts |
+
+The managed stack uses Breakdance and LiteSpeed. Some features depend on a particular builder, server, plugin or external account. Check those dependencies before enabling a feature on another stack.
 
 ## Modules
 
@@ -60,7 +69,7 @@ Modules load only when enabled on a site. All paths are under `site-essentials/M
 
 | Module | Folder | What it does |
 |---|---|---|
-| Content Architecture | `ContentArchitecture/` | Content strategy fields, cluster and topic taxonomies (`scos_content_cluster`, `scos_topic`), workflow tracking, content analysis |
+| Content Architecture | `ContentArchitecture/` | Content strategy fields, cluster and topic taxonomies, workflow tracking, content analysis |
 | SEO | `Seo/` | XML and HTML sitemaps, archive SEO, robots.txt and llms.txt, image SEO, redirections |
 | SEO Meta | `SeoMeta/` | Per-page title, description, robots, TLDR and head output. Loaded by the SEO module, not a separate toggle |
 | Schema | `SiteSchema/` | Site-wide JSON-LD templates (Local Business, Success Stories, Product, Service) |
@@ -77,59 +86,20 @@ Modules load only when enabled on a site. All paths are under `site-essentials/M
 | Email Delivery | `EmailDelivery/` | Sends WordPress email through a mail API instead of PHP mail, with a log |
 | Client Onboarding | `ClientOnboarding/` | Onboarding email for new client users, with a longer set-password link expiry |
 
-Still in `brighter-core/includes/`: the `window.scosCAR` head injection (`scos-car-injection.php`), the token REST API (`api/`) and ntfy notifications (`ntfy/`).
+## Developer notes
 
----
+- Start with [CLAUDE.md](CLAUDE.md) for development conventions, key naming, testing, the admin design system and migration guidance.
+- New features go in `site-essentials/` unless the migration cost says otherwise (`CLAUDE.md` Section 4).
+- Check the module loader and individual feature settings when tracing behaviour. Shared services can initialise separately.
+- Business logic lives in reusable classes, so the admin UI, REST, WP-CLI and AI agents call the same code. For internal automation, inspect the registered `scos/*` WordPress abilities, the WP-CLI commands and the authenticated routes. Each operation has its own inputs and permissions.
+- Anything SCOS generates itself goes through the WordPress AI Client. SCOS holds no provider keys and names no provider or model (`CLAUDE.md` Section 6).
+- The legacy `brighter-core/v1` token API is separate from the public customer tools.
+- A module with contracts worth writing down keeps a `SPEC.md` beside its code. The backlog is [GitHub Issues](https://github.com/brighterwebsites/wp-scos-strategic-content-operating-system/issues).
 
-## Content Architecture Record (CAR)
+## About
 
-On singular pages, when the Content Architecture module is active, SCOS prints:
+[Evidence SEO framework](https://brighterwebsites.com.au/evidence-seo-framework/) · [Brighter Websites](https://brighterwebsites.com.au/)
 
-```javascript
-window.scosCAR = {
-  car: {
-    "known-for-goal",         // scos_content_cluster term { title, description }
-    topic,                    // scos_topic term name
-    "topic-maturity",         // scos_ca_maturity
-    intent, purpose,          // scos_ca_intent, scos_ca_purpose
-    answers,                  // linked FAQ or scos_ca_intent_goal
-    "commercial-end-target",  // scos_ca_service_pathway_id { url, title }
-    metrics                   // scos_ca_* analysis fields, written on save
-  },
-  meta: { post_id, post_type, scos_version, car_generated }
-};
-```
+Created by Vanessa Wood, Brighter Websites. GPL-3.0: see [LICENSE](LICENSE).
 
-The GA4 enhanced tracking script reads this for its custom dimensions.
-
-## Key naming
-
-New post meta and options use the `scos_*` and `se_*` prefixes: `scos_ca_*` (content architecture), `scos_seo_*` (SEO), `scos_sa_*` (social), `scos_biz_*` (business info), `se_*` (site-wide). Some legacy `bw_*` keys are still read as fallbacks. Do not create new `bw_*` keys. The full tables are in `CLAUDE.md` Section 3.
-
-## Stack
-
-- WordPress, deployed as MU plugins
-- Breakdance (themeless builder) and LiteSpeed Cache
-- GA4
-- WP-CLI
-- The WordPress Abilities API and the WordPress AI Client
-
-## AI and agent access
-
-Business logic lives in reusable classes, so the admin UI, REST, WP-CLI and AI agents all call the same code.
-
-- **Abilities:** SCOS registers `scos/*` abilities with the WordPress Abilities API. Any connected agent can discover and call them.
-- **Generation:** anything SCOS generates itself goes through the WordPress AI Client. SCOS holds no provider keys and names no provider or model; the site owner governs that in WordPress. See `CLAUDE.md` Section 6.
-- **Agent REST API:** `scos/v1` (content search, list, plain-text content, site info, enquiries).
-- **Token REST API:** `brighter-core/v1`, authenticated with the `X-Brighter-Token` header. `/scos` returns CAR-shaped data for a URL or post ID.
-
-## Contributing and support
-
-SCOS is agency infrastructure, developed in the open. For documentation corrections, see the [SCOS documentation hub](https://brighterwebsites.com.au/software/scos/).
-
-## License
-
-GPL-3.0. See `LICENSE`.
-
-© Brighter Websites. Framework and implementation methodology are proprietary IP.  
-Creator: Vanessa Wood · [brighterwebsites.com.au](https://brighterwebsites.com.au)
+© Brighter Websites. Framework and implementation methodology are proprietary IP.

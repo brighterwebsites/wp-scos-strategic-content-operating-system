@@ -90,6 +90,7 @@ class Agentic_Module implements Module_Interface {
 		Markdown_Renderer::init();
 		Markdown_Cache_Rule::init();
 		Content_API::init();
+		Content_Topics::init();
 		OpenAPI_Spec::init();
 		WebMCP_Widget::init();
 		WebMCP_Native::init();

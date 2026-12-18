@@ -2,8 +2,12 @@
 /**
  * Agentic — Content REST API
  *
- * v1.6 | 2026-12-10
+ * v1.7 | 2026-12-17
  *
+ * v1.7 | 2026-12-17 — Topics (Content_Topics): results and /content/{slug}
+ *                      carry `topics`, /search and /list take a `topic`
+ *                      filter, and site-info lists the topics that have
+ *                      readable items as `content_topics`.
  * v1.6 | 2026-12-10 — /content/{slug} renders a builder page's Markdown on
  *                      the first request when none is stored (Page_Markdown),
  *                      so it no longer depends on Content Architecture being
@@ -29,8 +33,8 @@
  * for consumption by WebMCP tools, AI agents, and the WP-CLI/MCP layer.
  *
  * Routes:
- *   GET /wp-json/scos/v1/search          keyword + optional purpose/intent filters
- *   GET /wp-json/scos/v1/list            full list, optional purpose/intent filters
+ *   GET /wp-json/scos/v1/search          keyword + optional purpose/intent/topic filters
+ *   GET /wp-json/scos/v1/list            full list, optional purpose/intent/topic filters
  *   GET /wp-json/scos/v1/content/{slug}  full body for one item by slug
  *   GET /wp-json/scos/v1/site-info       the business, from Business Info (Business_Profile)
  *
@@ -91,6 +95,7 @@ class Content_API {
 					'description'       => 'Filter by scos_ca_intent: informational, commercial, transactional or navigational.',
 				],
 				'type'   => self::type_arg(),
+				'topic'  => self::topic_arg(),
 				'limit'  => [
 					'required'    => false,
 					'type'        => 'integer',
@@ -120,6 +125,7 @@ class Content_API {
 					'description'       => 'Filter by scos_ca_intent.',
 				],
 				'type'   => self::type_arg(),
+				'topic'  => self::topic_arg(),
 			],
 		] );
 
@@ -158,8 +164,14 @@ class Content_API {
 			return $types;
 		}
 
+		$topic = self::requested_topic( $request );
+		if ( $topic instanceof \WP_REST_Response ) {
+			return $topic;
+		}
+
 		$posts = Content_Search::search( $query, [
 			'types'   => $types,
+			'topic'   => $topic,
 			'purpose' => (string) $request->get_param( 'purpose' ),
 			'intent'  => (string) $request->get_param( 'intent' ),
 			'limit'   => (int) $request->get_param( 'limit' ),
@@ -192,6 +204,14 @@ class Content_API {
 		];
 
 		$args = Content_Search::apply_meta_filters( $args, $purpose, $intent );
+
+		$topic = self::requested_topic( $request );
+		if ( $topic instanceof \WP_REST_Response ) {
+			return $topic;
+		}
+		if ( $topic > 0 ) {
+			$args['tax_query'] = Content_Topics::tax_query( $topic ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+		}
 
 		$posts = get_posts( $args );
 		update_meta_cache( 'post', wp_list_pluck( $posts, 'ID' ) );
@@ -246,6 +266,10 @@ class Content_API {
 			'format'         => $format,
 		];
 
+		if ( Content_Topics::available() ) {
+			$response['topics'] = Content_Topics::for_post( $post );
+		}
+
 		// The render failed: say so plainly, and point at the Markdown version of the page.
 		if ( '' === $content ) {
 			$response['content_available'] = false;
@@ -263,6 +287,13 @@ class Content_API {
 
 		if ( empty( $stored ) || ! is_array( $stored ) ) {
 			$stored = self::get_site_info_default();
+		}
+
+		// Topics agents can filter search and list by. `topics` is the business's
+		// own list (Business Info), so these go under their own key.
+		$topics = Content_Topics::all();
+		if ( $topics && ! isset( $stored['content_topics'] ) ) {
+			$stored['content_topics'] = $topics;
 		}
 
 		return new \WP_REST_Response( $stored, 200 );
@@ -332,6 +363,42 @@ class Content_API {
 		return new \WP_REST_Response( [
 			'error' => sprintf( 'Unknown type "%s". Use one of: %s.', $type, implode( ', ', $all ) ),
 			'types' => $all,
+		], 400 );
+	}
+
+	/** REST arg for the optional `topic` filter. */
+	private static function topic_arg(): array {
+		return [
+			'required'          => false,
+			'type'              => 'string',
+			'sanitize_callback' => 'sanitize_text_field',
+			'description'       => 'Optional topic slug (or name). Topics are listed as content_topics in /site-info.',
+		];
+	}
+
+	/**
+	 * The request's `topic` as a term ID; 0 when absent. A 400 response, with
+	 * the topics that can be used, for one the site doesn't have.
+	 *
+	 * @return int|\WP_REST_Response
+	 */
+	private static function requested_topic( \WP_REST_Request $request ) {
+		$value = trim( (string) $request->get_param( 'topic' ) );
+		if ( '' === $value ) {
+			return 0;
+		}
+
+		$term = Content_Topics::resolve( $value );
+		if ( $term ) {
+			return (int) $term->term_id;
+		}
+
+		$slugs = array_column( Content_Topics::all(), 'slug' );
+		return new \WP_REST_Response( [
+			'error'  => $slugs
+				? sprintf( 'Unknown topic "%s". Use one of: %s.', $value, implode( ', ', $slugs ) )
+				: sprintf( 'Unknown topic "%s". This site has no topics to filter by.', $value ),
+			'topics' => $slugs,
 		], 400 );
 	}
 

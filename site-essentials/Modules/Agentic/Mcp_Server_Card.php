@@ -7,6 +7,7 @@
  *                      advertises it under `remotes` as streamable-http and
  *                      lists its tools. The browser-relay caveat below applies
  *                      only when it is off.
+ * v1.3 | 2026-12-17 — Tool descriptions mention the topic filter.
  * v1.2 | 2026-12-04 — Remote card tools carry title and annotations, so a
  *                      client sees which tools write (send_enquiry) before
  *                      connecting.
@@ -102,7 +103,7 @@ class Mcp_Server_Card {
 				'name'        => sanitize_title( get_bloginfo( 'name' ) ) . '-webmcp',
 				'title'       => get_bloginfo( 'name' ) . ' Content Tools',
 				'version'     => Agentic_Module::get_version(),
-				'description' => 'Read-only content tools for this site: site context, content listing, keyword search, and full-record retrieval. Filterable by content purpose and search intent.',
+				'description' => 'Read-only content tools for this site: site context, content listing, keyword search, and full-record retrieval. Filterable by content purpose, search intent and topic.',
 			],
 
 			// No endpoint: tools are bridged from a browser tab via a local relay,
@@ -193,11 +194,11 @@ class Mcp_Server_Card {
 			],
 			[
 				'name'        => 'list_content',
-				'description' => 'List published content, optionally filtered by purpose or search intent.',
+				'description' => 'List published content, optionally filtered by purpose, search intent or topic.',
 			],
 			[
 				'name'        => 'search_content',
-				'description' => 'Keyword search across published content, optionally filtered by purpose or search intent.',
+				'description' => 'Keyword search across published content, optionally filtered by purpose, search intent or topic.',
 			],
 			[
 				'name'        => 'get_content',

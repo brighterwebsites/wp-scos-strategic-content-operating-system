@@ -2,8 +2,9 @@
 /**
  * Agentic — Agent Skills Discovery (Cloudflare RFC v0.2.0)
  *
- * v1.7 | 2026-12-10
+ * v1.8 | 2026-12-17
  *
+ * v1.8 | 2026-12-17 — content-api skill: `topic` filter and `content_topics` in /site-info.
  * v1.7 | 2026-12-10 — content-api and markdown-negotiation skills: /content/{slug} carries builder pages' text; content_available: false marks a failed read.
  * v1.3 | 2026-10-25 — enquiry-handoff skill: send it, confirmed by email, when that's on (#225).
  * v1.6 | 2026-11-30 — enquiry-handoff: on 429 scos_enquiry_already_sent, don't resend or fall back to the link.
@@ -251,6 +252,11 @@ Both accept two optional filters that are the useful part of this API:
 - `intent` — what a visitor wants: `informational`, `commercial`,
   `transactional` or `navigational`.
 
+On sites that organise content by topic, both also accept `topic` (a slug).
+`GET /site-info` lists the topics that have content as `content_topics`, each
+result carries its own `topics`, and an unknown topic returns a 400 naming the
+ones you can use.
+
 So `GET /list?purpose=service` returns only service offerings, and
 `GET /search?query=seo&purpose=social-proof` finds proof rather than pitch.
 Prefer filtering over retrieving everything and sorting it yourself.
@@ -386,7 +392,7 @@ the REST API instead — see the `content-api` skill. It exposes the same data.
 ## Available tools
 
 - `get_site_info` — site context. Call first.
-- `list_content` — all published content, optional `purpose` / `intent` filters.
+- `list_content` — all published content, optional `purpose` / `intent` / `topic` filters.
 - `search_content` — keyword search, same optional filters.
 - `get_content` — full record for one item by `slug`.
 

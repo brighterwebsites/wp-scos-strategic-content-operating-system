@@ -13,6 +13,7 @@
  *                      the bw_ → scos_ migration is complete. Adds service_pathway + intent_goal
  *                      to altc_content_data; drops notes (no SCOS equivalent).
  * v1.2 | 2026-11-30 — intent / purpose returned as v2 keys (#170), via Meta_Fields::get_for_post().
+ * v1.3 | 2026-12-18 — Optional (legacy CPT) endpoints come from one list, filterable with scos_legacy_cpts (#102).
  */
 
 if (!defined('ABSPATH')) exit;
@@ -54,17 +55,9 @@ class Brighter_API_Endpoints {
             'faqs' => 'faq'         // FAQ custom post type (registered by MU plugin)
         );
 
-        // Optional endpoints - only register if post type exists
-        // These are site-specific custom post types
-        $optional_endpoints = array(
-            // BW-specific custom post types
-            'our-work' => 'folio',     // Portfolio (BW only)
-            'kb' => 'kb',              // Knowledge Base (BW only)
-            'news' => 'news',          // News (BW only)
-            
-            // GS-specific custom post types
-            'project' => 'projects'   // Projects (GS only - note: post type is 'projects', not 'project')
-        );
+        // Optional endpoints - only register if post type exists.
+        // Site-specific legacy custom post types; see get_optional_endpoints().
+        $optional_endpoints = wp_list_pluck(self::get_optional_endpoints(), 'post_type');
 
         // Register standard endpoints (always available)
         foreach ($standard_endpoints as $route => $post_type) {
@@ -168,6 +161,62 @@ class Brighter_API_Endpoints {
     }
 
     /**
+     * Optional content endpoints for site-specific legacy custom post types.
+     *
+     * Each one is registered only when its post type exists on the site. A site
+     * adds its own from its site plugin, with no change to this file:
+     *
+     *     add_filter( 'scos_legacy_cpts', 'my_site_legacy_cpts' );
+     *     function my_site_legacy_cpts( $endpoints ) {
+     *         $endpoints['case-studies'] = array( 'name' => 'Case Studies', 'post_type' => 'case_study' );
+     *         return $endpoints;
+     *     }
+     *
+     * The filter must be added before rest_api_init. Routes the API already
+     * uses (posts, faqs, pages, scos, content-inventory) cannot be replaced.
+     *
+     * @return array Route slug => array( 'name' => label, 'post_type' => post type ).
+     */
+    public static function get_optional_endpoints() {
+        $defaults = array(
+            'our-work' => array('name' => 'Portfolio', 'post_type' => 'folio'),
+            'kb'       => array('name' => 'Knowledge Base', 'post_type' => 'kb'),
+            'news'     => array('name' => 'News Articles', 'post_type' => 'news'),
+            // Route is 'project'; the post type is 'projects'.
+            'project'  => array('name' => 'Projects', 'post_type' => 'projects'),
+        );
+
+        /**
+         * Filters the optional (legacy CPT) content endpoints of the token API.
+         *
+         * @param array $defaults Route slug => array( 'name' => label, 'post_type' => post type ).
+         */
+        $filtered = apply_filters('scos_legacy_cpts', $defaults);
+        if (!is_array($filtered)) {
+            return $defaults;
+        }
+
+        $reserved  = array('posts', 'faqs', 'pages', 'scos', 'content-inventory');
+        $endpoints = array();
+        foreach ($filtered as $route => $data) {
+            if (!is_string($route) || !is_array($data) || empty($data['post_type']) || !is_string($data['post_type'])) {
+                continue;
+            }
+            $route     = sanitize_title($route);
+            $post_type = sanitize_key($data['post_type']);
+            if ('' === $route || '' === $post_type || in_array($route, $reserved, true)) {
+                continue;
+            }
+            $endpoints[$route] = array(
+                'name'      => (!empty($data['name']) && is_string($data['name'])) ? sanitize_text_field($data['name']) : $post_type,
+                'post_type' => $post_type,
+            );
+        }
+
+        return $endpoints;
+    }
+
+    /**
      * Get list of registered endpoints
      * Used by admin interface to show available endpoints
      *
@@ -182,16 +231,8 @@ class Brighter_API_Endpoints {
             'faqs' => array('name' => 'FAQs', 'post_type' => 'faq')
         );
 
-        // Optional endpoints - site-specific custom post types
-        $optional = array(
-            // BW-specific
-            'our-work' => array('name' => 'Portfolio', 'post_type' => 'folio'),
-            'kb' => array('name' => 'Knowledge Base', 'post_type' => 'kb'),
-            'news' => array('name' => 'News Articles', 'post_type' => 'news'),
-            
-            // GS-specific
-            'project' => array('name' => 'Projects', 'post_type' => 'projects')
-        );
+        // Optional endpoints - site-specific legacy custom post types
+        $optional = self::get_optional_endpoints();
 
         // Check standard endpoints
         foreach ($standard as $route => $data) {

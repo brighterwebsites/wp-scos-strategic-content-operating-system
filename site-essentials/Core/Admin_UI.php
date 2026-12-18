@@ -699,6 +699,8 @@ class Admin_UI {
                     update_option( 'se_agency_humans_txt', sanitize_textarea_field( wp_unslash( $_POST['se_agency_humans_txt'] ) ) );
                 }
                 update_option( 'se_agency_humans_txt_enabled', ! empty( $_POST['se_agency_humans_txt_enabled'] ) ? '1' : '' );
+                // Stored as '1' / '0': an absent option means on, so off has to be explicit.
+                update_option( Update_Emails::OPTION_FAILURES_ONLY, ! empty( $_POST[ Update_Emails::OPTION_FAILURES_ONLY ] ) ? '1' : '0' );
             }
 
             if ( 'access' === $post_tab ) {

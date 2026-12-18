@@ -19,8 +19,8 @@
  * - Uses site title as `wp_mail_from_name` and generates `no-reply@domain` dynamically.
  * - Comment moderation emails include approve/trash quick links and improved subject lines.
  * - Password reset and new user emails use friendlier subject and body templates.
- * - Prevents WP from emailing admin on password changes and on successful core updates 
- *   (only sends on failures).
+ * - Prevents WP from emailing admin on password changes. Auto-update emails are handled
+ *   by site-essentials (Core/Update_Emails.php).
  * - Adds an admin setting (`brighter_disable_media_comments`) with a checkbox toggle for 
  *   disabling comments on media attachments. Defaults to ON.
  * - This file deals only with email behaviour and comment toggling — no LS quota updates needed here.
@@ -84,11 +84,10 @@ add_filter('wp_new_user_notification_email', function($wp_new_user_notification_
 add_filter('wp_password_change_notification', '__return_false');
 
 
-/** Core update noise control */
-add_filter('auto_core_update_send_email', function($send, $type, $core_update, $result){
-  if ($type === 'success') return false; // only email on failures
-  return $send;
-}, 10, 4);
+/**
+ * Core update noise control moved to site-essentials: Core/Update_Emails.php,
+ * which covers core, plugin and theme auto-update emails in one place.
+ */
 
 
 /**

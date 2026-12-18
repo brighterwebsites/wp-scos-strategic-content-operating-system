@@ -1,46 +1,26 @@
-# WordPress MU Plugin - Git Ignore
-# Excludes documentation and development files from deployment
+# SCOS MU plugins - Git ignore
 
 # ============================================
-# DOCUMENTATION (Excluded from Deployment)
+# DOCUMENTATION
 # ============================================
-# All documentation is now in brighter-frameworks-docs repo
-# These files are for local development reference only
+# Markdown is local-only unless listed here. Tracked docs: the two root files,
+# module specs and the design system reference.
 
-# Main documentation files
 *.md
 !README.md
-!LICENSE
-!GIT_SETUP_GUIDE.md
-!DEPLOYMENT.md
-
-# Module specs live beside the module they describe
+!/CLAUDE.md
 !site-essentials/Modules/**/SPEC.md
 
-# Documentation and example/template directories (local reference only)
+# Local working docs: plans, roadmap, history
 /docs/
-/archive/
-/design-set/
-/Examples_templates/
-/high level strategy/
-/docs/history/
 
-# Development documentation
-IMPLEMENTATION_ROADMAP.md
-MODULE_REFERENCE.md
-TECHNICAL_ARCHITECTURE.md
-DEVELOPMENT_GUIDE.md
-PRODUCT_STRATEGY.md
-DOCUMENTATION_UPDATES_*.md
-000-SCOS-Development-Library-Index.md
-READING_TIME_IMPLEMENTATION.md
-Shortcodes.md
-FIND_LOGS_CYBERPANEL.md
+# Design system reference. README.md and snippets.html are tracked;
+# anything new here needs `git add -f`.
+/design-set/
 
 # ============================================
 # DEVELOPMENT FILES
 # ============================================
-# Temporary and development-only files
 
 # Temporary files
 temp-*.php
@@ -49,10 +29,6 @@ temp-*.php
 *.bak
 *.swp
 *~
-
-# Development scripts (keep deploy scripts)
-# deploy.sh - KEEP (needed for deployment)
-# deploy-cleanup.sh - KEEP (needed for deployment)
 
 # IDE and editor files
 .vscode/
@@ -76,16 +52,7 @@ config.local.php
 # ============================================
 # CACHE & TEMP
 # ============================================
-# WordPress and system cache
 
 cache/
 tmp/
 *.cache
-
-# ============================================
-# NOTES
-# ============================================
-# - All technical documentation is in: brighter-frameworks-docs/
-# - Only code and essential files should be in this repo
-# - README.md and LICENSE are kept for GitHub visibility
-

@@ -361,10 +361,13 @@ class Meta_Box {
 		$css_path = SITE_ESSENTIALS_PATH . 'Modules/ContentArchitecture/assets/meta-box.css';
 		$js_path  = SITE_ESSENTIALS_PATH . 'Modules/ContentArchitecture/assets/meta-box.js';
 
+		// The warning state on zero stats reads the shared status tokens.
+		wp_enqueue_style( 'scos-tokens', SITE_ESSENTIALS_URL . 'assets/css/tokens.css', [], SITE_ESSENTIALS_VERSION );
+
 		wp_enqueue_style(
 			'scos-ca-meta-box',
 			SITE_ESSENTIALS_URL . 'Modules/ContentArchitecture/assets/meta-box.css',
-			[],
+			[ 'scos-tokens' ],
 			file_exists( $css_path ) ? (string) filemtime( $css_path ) : '1.0.0'
 		);
 

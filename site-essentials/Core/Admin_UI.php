@@ -579,6 +579,11 @@ class Admin_UI {
 
         $active_tab = isset($_GET['tab']) ? sanitize_key($_GET['tab']) : 'modules';
 
+        // The AI Providers tab was removed (#134); old links land on Modules.
+        if ( 'ai-keys' === $active_tab ) {
+            $active_tab = 'modules';
+        }
+
         include SITE_ESSENTIALS_PATH . 'Views/settings-page.php';
     }
 

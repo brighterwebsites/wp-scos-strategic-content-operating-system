@@ -2,6 +2,7 @@
 /**
  * Settings Page Template
  *
+ * v1.2 | 2026-12-18 — AI Providers tab removed: WordPress shows provider approval itself (#134).
  * v1.1 | 2026-05-19
  *
  * SCOS design system: scos__header, scos__tabs, scos-card per section.
@@ -49,10 +50,6 @@ $deploy_info = Admin_UI::get_deployment_info();
 		<a href="?page=<?php echo esc_attr( $page_slug ); ?>&tab=api"
 		   class="scos__tab<?php echo 'api' === $active_tab ? ' scos__tab--active' : ''; ?>">
 			<?php esc_html_e( 'API Settings', 'site-essentials' ); ?>
-		</a>
-		<a href="?page=<?php echo esc_attr( $page_slug ); ?>&tab=ai-keys"
-		   class="scos__tab<?php echo 'ai-keys' === $active_tab ? ' scos__tab--active' : ''; ?>">
-			<?php esc_html_e( 'AI Providers', 'site-essentials' ); ?>
 		</a>
 		<a href="?page=<?php echo esc_attr( $page_slug ); ?>&tab=email"
 		   class="scos__tab<?php echo 'email' === $active_tab ? ' scos__tab--active' : ''; ?>">
@@ -128,55 +125,6 @@ $deploy_info = Admin_UI::get_deployment_info();
 	<?php elseif ( 'api' === $active_tab ) : ?>
 
 		<?php include SITE_ESSENTIALS_PATH . 'Views/settings-api.php'; ?>
-
-	<?php elseif ( 'ai-keys' === $active_tab ) : ?>
-
-		<?php
-		// SCOS stores no AI provider credentials. The AI Provider plugins own the keys
-		// (connectors_ai_*) and the WP AI Client resolves the model; access is granted
-		// per plugin in the connector approval registry. See CLAUDE.md section 6.
-		$scos_ai_approvals = (array) get_option( 'wpai_connector_approvals', [] );
-		$scos_ai_approved  = (array) ( $scos_ai_approvals['site-essentials'] ?? [] );
-		$scos_ai_approved  = array_keys( array_filter( $scos_ai_approved ) );
-		$scos_ai_client_ok = function_exists( 'wp_ai_client_prompt' );
-		?>
-
-			<div class="scos-card">
-				<div class="scos-card__header">
-					<div>
-						<h2 class="scos-card__title"><?php esc_html_e( 'AI Providers', 'site-essentials' ); ?></h2>
-						<p class="scos-card__desc"><?php esc_html_e( 'Site Essentials stores no AI credentials and pins no model. Keys belong to the AI Provider plugins, and the WordPress AI Client picks the model at runtime — so every ability works with whichever provider you approve.', 'site-essentials' ); ?></p>
-					</div>
-				</div>
-				<div class="scos-card__body">
-					<?php if ( ! $scos_ai_client_ok ) : ?>
-						<div class="scos-notice scos-notice--warning">
-							<p>
-								<?php esc_html_e( 'The WordPress AI Client is not available. Install and activate the AI plugin plus at least one AI Provider plugin before using any SCOS AI ability.', 'site-essentials' ); ?>
-							</p>
-						</div>
-					<?php elseif ( empty( $scos_ai_approved ) ) : ?>
-						<div class="scos-notice scos-notice--warning">
-							<p>
-								<?php esc_html_e( 'No AI provider is approved for Site Essentials yet. The first time an ability runs, WordPress will raise an approval request — approve it and generation starts working.', 'site-essentials' ); ?>
-							</p>
-						</div>
-					<?php else : ?>
-						<p class="description">
-							<?php esc_html_e( 'Approved for Site Essentials:', 'site-essentials' ); ?>
-							<strong><?php echo esc_html( implode( ', ', $scos_ai_approved ) ); ?></strong>
-						</p>
-					<?php endif; ?>
-
-					<p class="description">
-						<?php esc_html_e( 'Manage credentials under Settings → AI, and grant or revoke per-plugin provider access under', 'site-essentials' ); ?>
-						<a href="<?php echo esc_url( admin_url( 'tools.php?page=ai-connector-approval' ) ); ?>"><?php esc_html_e( 'Tools → AI Connector Approval', 'site-essentials' ); ?></a>.
-					</p>
-					<p class="description">
-						<?php esc_html_e( 'Note: approval is granted per calling plugin. An ability invoked through an agent connector is attributed to that connector, not to Site Essentials, so it needs its own approval.', 'site-essentials' ); ?>
-					</p>
-				</div>
-			</div>
 
 	<?php elseif ( 'email' === $active_tab ) : ?>
 

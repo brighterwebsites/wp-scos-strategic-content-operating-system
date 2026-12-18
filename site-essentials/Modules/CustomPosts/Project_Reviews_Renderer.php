@@ -1,4 +1,5 @@
 <?php
+// v1.1 | 2026-12-16 (platform logo via Platform_Logo: width/height on SVG)
 // v1.0 | 2026-08-24
 
 /**
@@ -133,7 +134,7 @@ class Project_Reviews_Renderer {
 				<?php if ( $platform_logo_id ) : ?>
 					<?php
 					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-					echo wp_get_attachment_image( $platform_logo_id, 'thumbnail', false, [
+					echo Platform_Logo::image( $platform_logo_id, 'thumbnail', [
 						'class'   => 'bw-project-review__platform-icon',
 						'loading' => 'lazy',
 						'alt'     => $platform ? esc_attr( $platform->name ) : '',

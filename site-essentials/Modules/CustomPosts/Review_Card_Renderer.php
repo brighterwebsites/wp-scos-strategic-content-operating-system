@@ -1,4 +1,5 @@
 <?php
+// v1.8 | 2026-12-16 (platform logo via Platform_Logo: width/height on SVG)
 // v1.7 | 2026-06-22
 
 /**
@@ -235,10 +236,9 @@ class Review_Card_Renderer {
 
             <?php if ( $show['platform_icon'] && $d['platform_logo_id'] ) : ?>
             <div class="bde-review-card__platform-icon">
-                <?php echo wp_get_attachment_image(
+                <?php echo Platform_Logo::image(
                     $d['platform_logo_id'],
                     'full',
-                    false,
                     [
                         'class'   => 'bde-review-card__platform-icon-img',
                         'loading' => 'lazy',

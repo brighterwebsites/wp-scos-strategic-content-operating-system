@@ -1,4 +1,5 @@
 <?php
+// v1.2 | 2026-12-16 (platform logo via Platform_Logo: width/height on SVG)
 // v1.1 | 2026-06-01
 
 /**
@@ -199,7 +200,7 @@ class Aggregate_Review_Renderer {
         ?>
         <?php if ( $show['icon'] && $d['logo_id'] ) : ?>
         <div class="bde-aggregate-review__icon">
-            <?php echo wp_get_attachment_image( $d['logo_id'], 'full', false, [
+            <?php echo Platform_Logo::image( $d['logo_id'], 'full', [
                 'class' => 'bde-aggregate-review__icon-img',
                 'alt'   => esc_attr( $d['platform_name'] ),
             ] ); ?>
@@ -223,7 +224,7 @@ class Aggregate_Review_Renderer {
         <div class="bde-aggregate-review__top">
             <?php if ( $show['icon'] && $d['logo_id'] ) : ?>
             <div class="bde-aggregate-review__icon">
-                <?php echo wp_get_attachment_image( $d['logo_id'], 'full', false, [
+                <?php echo Platform_Logo::image( $d['logo_id'], 'full', [
                     'class' => 'bde-aggregate-review__icon-img',
                     'alt'   => esc_attr( $d['platform_name'] ),
                 ] ); ?>

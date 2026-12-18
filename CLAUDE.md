@@ -4,7 +4,7 @@ This file is the standing instruction set for all development work on this codeb
 Read it fully before touching any file. All rules apply to every task unless explicitly overridden in the task prompt.
 
 It is the **single source** for these rules. There are no mirrored copies (the old `.cursor/rules/*.mdc`
-files and `Naming-conventions.md` were folded in here) — change a rule here and nowhere else.
+files, `Naming-conventions.md` and `DEVELOPMENT_GUIDE.md` were folded in here) — change a rule here and nowhere else.
 
 ---
 
@@ -38,6 +38,19 @@ If something is broken after 3–4 attempts using similar approaches, **stop and
 5. Check browser console for JS errors
 6. Confirm data is actually being saved — don't assume
 7. Consider whether the approach itself needs changing, not just the implementation
+
+---
+
+### Common Issues — Check These First
+
+| Symptom | Check first |
+|---|---|
+| Module is ticked but its features are missing | `get_dependencies()` and whether the required modules are enabled; the PHP error log for a fatal in `init()` |
+| Settings form submits, nothing is saved | Nonce action or field name mismatch; the capability check; a sanitize callback rejecting the value; the key missing from an explicit save list (the Tweaks save handler in `Core/Admin_UI.php` has one); a JS error blocking the submit |
+| Output appears twice (two sitemaps, two schema blocks, two notices) | `brighter-core` and `site-essentials` both registering it. Guard on the feature, and switch the legacy one off one feature at a time |
+| Page is slower after a change | Query Monitor before and after; an N+1 meta load; whether the cache is being hit; disable modules one at a time to isolate it |
+| Data is missing after a key migration | The old → new key mapping and the legacy fallback read; a typo in the key |
+| Old data shows after an update | The flush hook is registered; the cache group name matches the one used in `Cache_Helper::remember()`; an object cache purge removes transients, so durable state belongs in an option or a table |
 
 ---
 
@@ -89,6 +102,29 @@ class Analysis_MCP_Tool {
 **Format:** `v1.0`, `v1.1`, `v1.12` (top of file comment block). Update the date on every increment.
 
 **Plugin version:** the `Version:` header in `site-essentials.php` and `SITE_ESSENTIALS_VERSION` are one number. Bump both in the same commit, in the PR that ships a release-worthy change (minor for features, patch for fixes). Neither says which code a site runs: the deployed commit does (`deploy-wp --status scos` on the host). Gate a check on a feature (a function, ability or option exists), never on the plugin version alone.
+
+---
+
+### Testing — Before a PR Is Ready
+
+There is no local PHP environment. A change is tested on a live site: deploy the branch to **one**
+low-traffic site, never to every site. Before deploying a feature branch, check it contains current
+`main` — a branch behind `main` rolls merged fixes back on that site.
+
+Check every change against this list, and say in the PR what was and was not tested:
+
+- **Functionality** — the feature works; settings save and are still there after a reload; no PHP errors in the log; no JS console errors
+- **Toggle** — the module enables and disables cleanly; nothing loads and nothing errors when it is off
+- **Integration** — works with the other enabled modules; dependency checking holds
+- **Performance** — inside the benchmarks in Section 2, measured with Query Monitor before and after
+- **Admin UX** — the settings page renders, forms submit, help text is clear, usable on a narrow admin screen
+- **Clean-up** — test users, test content and switched-on settings are removed afterwards
+
+Rollout after merge: one low-traffic site first, check its error log and home page, then the rest.
+
+**Moving a feature out of `brighter-core`** (Section 4) adds: list the option and meta keys it uses
+before starting; run old and new side by side and confirm there is no duplicate output; confirm
+settings and data are intact afterwards; remove the old code only once the new code has run clean.
 
 ---
 
@@ -180,6 +216,39 @@ add_action( 'init', function() { ... } );
 ```
 
 Hook priority defaults to 10 unless there is a specific reason. If using a non-default priority, add a comment explaining why.
+
+---
+
+### Admin JS — Enqueue and Localise
+
+Named callback, only on the page that needs it, in the footer. Pass PHP data and the nonce with
+`wp_localize_script()` — never print them inline.
+
+```php
+add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_admin_scripts' ] );
+
+public function enqueue_admin_scripts( $hook ) {
+    if ( strpos( $hook, 'site-essentials' ) === false ) {
+        return; // Only on SCOS pages.
+    }
+
+    wp_enqueue_script(
+        'se-module-admin',
+        plugin_dir_url( __FILE__ ) . 'assets/js/admin.js',
+        [],      // Dependencies. Do not add jQuery unless the script uses it.
+        '1.0.0',
+        true     // In the footer.
+    );
+
+    wp_localize_script( 'se-module-admin', 'seModuleAdmin', [
+        'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+        'nonce'   => wp_create_nonce( 'se_module_action' ),
+        'strings' => [
+            'confirm' => __( 'Are you sure?', 'site-essentials' ),
+        ],
+    ] );
+}
+```
 
 ---
 

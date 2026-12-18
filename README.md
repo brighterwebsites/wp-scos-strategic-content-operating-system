@@ -1,134 +1,135 @@
 # Strategic Content Operating System (SCOS)
 
-WordPress MU plugin stack that implements the [Website-First Blueprint](https://github.com/brighterwebsites/brighter-frameworks-docs) and [ALTC](https://brighterwebsites.com.au/altc-framework/) at the infrastructure level — content strategy, SEO, schema, evidence relationships, analytics, and amplification built into how the site runs.
+WordPress MU plugin stack that implements the [Website-First Blueprint](https://github.com/brighterwebsites/brighter-frameworks-docs) and [ALTC](https://brighterwebsites.com.au/altc-framework/) at the infrastructure level: content strategy, SEO, schema, evidence relationships, analytics, amplification and agent access built into how the site runs.
 
 **Repository:** `wp-scos-strategic-content-operating-system`  
-**Status:** Production — deployed across managed client sites  
-**Components:** `site-essentials/` (modular, current) + `brighter-core/` (legacy, migrating)
+**Status:** Production  
+**Components:** `site-essentials/` (modular, current) and `brighter-core/` (legacy, being migrated)
 
 ---
 
 ## Documentation
 
-**Primary documentation (module guides, overview, stack):**  
-👉 **[brighterwebsites.com.au/software/scos/](https://brighterwebsites.com.au/software/scos/)**
-
-Per-module pages are being published there (SEO, Content Architecture, Custom Posts, Social Amplification, Analytics, Schema, Business Info, WordPress Tweaks).
-
-**Framework concepts (ALTC, WFB, terminology):**  
-[brighter-frameworks-docs](https://github.com/brighterwebsites/brighter-frameworks-docs) — separate repo, strategy SSOT.
-
-**Developer notes in this repo:**  
-- `CLAUDE.md` — standing dev instructions, module map, meta key conventions  
-- `docs/` — implementation plans and module specs (not client-facing)  
-- Local dev library index (`000-SCOS-Development-Library-Index.md`) — gitignored; agency-internal only
+- **User documentation** (module guides, overview, stack): [brighterwebsites.com.au/software/scos/](https://brighterwebsites.com.au/software/scos/)
+- **Framework concepts** (ALTC, Website-First Blueprint, terminology): [brighter-frameworks-docs](https://github.com/brighterwebsites/brighter-frameworks-docs)
+- **Developer rules** for this repo: [`CLAUDE.md`](CLAUDE.md) covers ways of working, code standards, key naming, the admin design system and AI integration
+- **Module specs:** `SPEC.md` beside the module it describes, where a module has contracts worth writing down
+- **Backlog:** [GitHub Issues](https://github.com/brighterwebsites/wp-scos-strategic-content-operating-system/issues)
 
 ---
 
 ## What SCOS does
 
-A Strategic Content Operating System is website infrastructure where content strategy, technical SEO, structured data, evidence, and amplification are **structural** — not bolted on via separate tools and manual processes.
+A Strategic Content Operating System is website infrastructure where content strategy, technical SEO, structured data, evidence and amplification are structural, not bolted on with separate tools and manual processes.
 
-This repo is Brighter Websites' implementation: a deployable MU plugin foundation for local service sites that need growth infrastructure, not brochureware.
+In practice:
 
-**What that means in practice:**
-- Per-page strategy is machine-readable ([Content Architecture Record / CAR](#content-architecture-record-car))
-- Technical SEO is handled in-plugin (meta, canonicals, robots, sitemaps, archive control)
+- Per-page strategy is machine-readable (the [Content Architecture Record](#content-architecture-record-car))
+- Technical SEO is handled in-plugin: meta, canonicals, robots, sitemaps, redirections, archive control
 - Schema is generated from data already captured elsewhere
-- Evidence layer CPTs (Reviews, Projects, FAQ) support E-E-A-T architecture
-- GA4 reads CAR data for cluster/topic/maturity dimensions
-- WP-CLI + MCP agents can read and write SCOS fields directly
+- Evidence post types (Reviews, Projects, FAQ) support E-E-A-T
+- GA4 reads the Content Architecture Record for cluster, topic and maturity dimensions
+- AI agents can discover the site, read its content as plain text and call SCOS abilities
 
 ---
 
-## Plugin Structure
+## Plugin structure
 
 ```
 wp-scos-strategic-content-operating-system/
-├── site-essentials.php          # Site Essentials loader (modular system)
+├── site-essentials.php          # Site Essentials loader (version lives here)
 ├── brighter-core-loader.php     # Legacy brighter-core loader
-├── site-essentials/             # ✅ New architecture — build here
-│   ├── Core/                    # Admin UI, settings, module registry
-│   └── Modules/                 # Feature modules (see table below)
-├── brighter-core/               # ⚠️ Legacy — migrate to site-essentials
-│   └── includes/                # CAR injection, schema output, API, ntfy…
-└── archive/                     # Retired one-off scripts (do not deploy)
+├── site-essentials/             # Current architecture: build here
+│   ├── Core/                    # Admin UI, settings, module loader, abilities base, WP-CLI
+│   ├── Modules/                 # Feature modules (see table below)
+│   ├── Views/                   # Shared admin views
+│   └── assets/                  # Design tokens and shared admin CSS/JS
+├── brighter-core/               # Legacy: being migrated to site-essentials
+│   └── includes/                # CAR injection, schema output, token REST API, ntfy
+├── design-set/                  # Admin design system reference and snippets
+└── scripts/                     # Deploy script and test scripts
 ```
 
-**Rule of thumb:** New features go in `site-essentials/` unless a genuine migration-cost exception applies. See `CLAUDE.md` § 4.
-
+New features go in `site-essentials/` unless the migration cost says otherwise. See `CLAUDE.md` Section 4.
 
 ---
-## Module status
-Modules load only when enabled. Status reflects current `main` branch.
-| Module | Location | Status |
-|--------|----------|--------|
-| **Content Architecture** | `site-essentials/Modules/ContentArchitecture/` | ✅ Active — CAR metabox, taxonomies (`scos_content_cluster`, `scos_topic`), workflow fields, content analysis |
-| **SEO Meta** | `site-essentials/Modules/SeoMeta/` | ✅ Active — per-post SEO, archive SEO options, redirections, head output |
-| **SEO / Sitemaps** | `site-essentials/Modules/Seo/` | ✅ Active — XML/image sitemaps |
-| **Schema (per-post)** | `site-essentials/Modules/SeoSchema/` | ✅ Active |
-| **Site Schema** | `site-essentials/Modules/SiteSchema/` | ✅ Active — site-wide JSON-LD templates |
-| **Custom Posts** | `site-essentials/Modules/CustomPosts/` | ✅ Active — Reviews, Projects, FAQ (+ blocks, schema graph) |
-| **Social Amplification** | `site-essentials/Modules/SocialAmplification/` | ✅ Active — framing, webhooks, REST, Postly/Anthropic hooks |
-| **Analytics** | `site-essentials/Modules/Analytics/` | ✅ Active — GA4 config, seeding management |
-| **Business Info** | `site-essentials/Modules/BusinessInfo/` | ✅ Active — centralised business data |
-| **WordPress Tweaks** | `site-essentials/Modules/WordPressTweaks/` | ✅ Active |
-| **Tables** | `site-essentials/Modules/Tables/` | ✅ Active — responsive Gutenberg table styling, block-sidebar layouts, 3-token per-site skin |
-| **Email Delivery** | `site-essentials/Modules/EmailDelivery/` | ✅ Active |
-| **Client Onboarding** | `site-essentials/Modules/ClientOnboarding/` | ✅ Active |
-| **CAR injection** | `brighter-core/includes/scos-car-injection.php` | ✅ Active — outputs `window.scosCAR` in `<head>` |
-| **GA4 enhanced tracking** | `site-essentials/Modules/Analytics/assets/js/brighter-ga4-enhanced.js` | ✅ Active — reads `window.scosCAR` |
-| **REST API** | `brighter-core/includes/api/` | ✅ Active — `/scos`, posts, FAQs, social endpoints |
-| **ntfy monitoring** | `brighter-core/includes/ntfy/` | ✅ Active |
-| **CAM (Content Authority Map)** | — | ❌ Not built — next major milestone |
-| **Proof Library module** | — | ❌ Not built — Reviews/Projects CPTs exist; aggregation layer planned |
+
+## Modules
+
+Modules load only when enabled on a site. All paths are under `site-essentials/Modules/`.
+
+| Module | Folder | What it does |
+|---|---|---|
+| Content Architecture | `ContentArchitecture/` | Content strategy fields, cluster and topic taxonomies (`scos_content_cluster`, `scos_topic`), workflow tracking, content analysis |
+| SEO | `Seo/` | XML and HTML sitemaps, archive SEO, robots.txt and llms.txt, image SEO, redirections |
+| SEO Meta | `SeoMeta/` | Per-page title, description, robots, TLDR and head output. Loaded by the SEO module, not a separate toggle |
+| Schema | `SiteSchema/` | Site-wide JSON-LD templates (Local Business, Success Stories, Product, Service) |
+| SEO Schema | `SeoSchema/` | Custom JSON-LD per post with live validation |
+| Custom Posts | `CustomPosts/` | Reviews, Projects and FAQ post types, taxonomies, extended author fields |
+| Business Info | `BusinessInfo/` | Central business identity, contact, media and social details. Feeds schema, shortcodes and OG tags |
+| Analytics | `Analytics/` | GA4 configuration, event seeding, content strategy dimensions |
+| Social Amplification | `SocialAmplification/` | Short link slugs and the amplification pipeline for social posts |
+| Agentic | `Agentic/` | AI agent discovery and access: plain-text content, discovery signals, content search, enquiries |
+| Commerce | `Commerce/` | WooCommerce hygiene: store CSS and JS stay off non-store pages, optional catalogue mode |
+| Tables | `Tables/` | Responsive Gutenberg table styling, with per-table stacking on mobile |
+| WordPress Tweaks | `Tweaks/` | Performance, security and clean-up toggles |
+| Revision Viewer | `RevisionViewer/` | Browse rendered front-end revisions on content in Revise or Review status |
+| Email Delivery | `EmailDelivery/` | Sends WordPress email through a mail API instead of PHP mail, with a log |
+| Client Onboarding | `ClientOnboarding/` | Onboarding email for new client users, with a longer set-password link expiry |
+
+Still in `brighter-core/includes/`: the `window.scosCAR` head injection (`scos-car-injection.php`), the token REST API (`api/`) and ntfy notifications (`ntfy/`).
+
 ---
+
 ## Content Architecture Record (CAR)
-On singular pages (when Content Architecture module is active), SCOS injects:
+
+On singular pages, when the Content Architecture module is active, SCOS prints:
+
 ```javascript
 window.scosCAR = {
   car: {
     "known-for-goal",         // scos_content_cluster term { title, description }
     topic,                    // scos_topic term name
-    "topic-maturity", intent, purpose, // scos_ca_maturity / scos_ca_intent / scos_ca_purpose
-    answers,                  // Intent_Goal_Resolver (FAQ link or scos_ca_intent_goal)
+    "topic-maturity",         // scos_ca_maturity
+    intent, purpose,          // scos_ca_intent, scos_ca_purpose
+    answers,                  // linked FAQ or scos_ca_intent_goal
     "commercial-end-target",  // scos_ca_service_pathway_id { url, title }
-    metrics                   // scos_ca_* analysis fields (auto on save)
+    metrics                   // scos_ca_* analysis fields, written on save
   },
   meta: { post_id, post_type, scos_version, car_generated }
 };
 ```
-GA4 custom dimensions consume this data. Legacy bw_* keys are still read as fallbacks during prefix migration.
 
-Meta key prefixes: scos_ca_* (content architecture), scos_seo_* (SEO meta), scos_schema_*, scos_sa_* (social), scos_biz_* (business info). See CLAUDE.md § Meta Key Reference.
+The GA4 enhanced tracking script reads this for its custom dimensions.
 
-##Prefix migration
-Authoritative new data uses scos_* keys. brighter-core dual-writes to legacy bw_* where needed. Do not create new bw_* keys.
-Migration tooling (archive/scos-migration.php) has been retired — sites migrate via WP-CLI/MCP field writes.
+## Key naming
 
-## Stack & compatibility
-Built for:
+New post meta and options use the `scos_*` and `se_*` prefixes: `scos_ca_*` (content architecture), `scos_seo_*` (SEO), `scos_sa_*` (social), `scos_biz_*` (business info), `se_*` (site-wide). Some legacy `bw_*` keys are still read as fallbacks. Do not create new `bw_*` keys. The full tables are in `CLAUDE.md` Section 3.
 
-WordPress MU plugin deployment (CyberPanel / LiteSpeed)
-Breakdance (themeless builder)
-GA4 (custom event seeding from CAR)
-WP-CLI + MCP (Claude CLI agent access to fields)
-GitHub → server deploy (agency workflow)
-SEOPress field management is superseded by SCOS SEO Meta; SEOPress may still be present on some sites during transition.
+## Stack
 
-## AI / MCP access
-SCOS is designed MCP-first: business logic in reusable classes, callable from admin UI, REST API, and WP-CLI.
+- WordPress, deployed as MU plugins
+- Breakdance (themeless builder) and LiteSpeed Cache
+- GA4
+- WP-CLI
+- The WordPress Abilities API and the WordPress AI Client
 
-REST: brighter-core/v1/ (token auth via X-Brighter-Token)
-WP-CLI MCP: external server config per site (see SEO Command Center tools/wp-mcp-server/)
-Key endpoint: /scos — returns CAR-shaped data for any URL or post ID
+## AI and agent access
 
-## Contributing / support
-SCOS is proprietary agency infrastructure. For documentation corrections or module guides, see the SCOS documentation hub.
-Agency contact: support@brighterwebsites.com.au
+Business logic lives in reusable classes, so the admin UI, REST, WP-CLI and AI agents all call the same code.
+
+- **Abilities:** SCOS registers `scos/*` abilities with the WordPress Abilities API. Any connected agent can discover and call them.
+- **Generation:** anything SCOS generates itself goes through the WordPress AI Client. SCOS holds no provider keys and names no provider or model; the site owner governs that in WordPress. See `CLAUDE.md` Section 6.
+- **Agent REST API:** `scos/v1` (content search, list, plain-text content, site info, enquiries).
+- **Token REST API:** `brighter-core/v1`, authenticated with the `X-Brighter-Token` header. `/scos` returns CAR-shaped data for a URL or post ID.
+
+## Contributing and support
+
+SCOS is agency infrastructure, developed in the open. For documentation corrections, see the [SCOS documentation hub](https://brighterwebsites.com.au/software/scos/).
 
 ## License
-GPL-3.0 — see LICENSE
 
-© Brighter Websites. Framework and implementation methodology are proprietary IP.
-Creator: Vanessa Wood · brighterwebsites.com.au
+GPL-3.0. See `LICENSE`.
+
+© Brighter Websites. Framework and implementation methodology are proprietary IP.  
+Creator: Vanessa Wood · [brighterwebsites.com.au](https://brighterwebsites.com.au)

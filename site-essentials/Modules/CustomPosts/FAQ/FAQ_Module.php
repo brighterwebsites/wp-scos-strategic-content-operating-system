@@ -28,6 +28,8 @@
  * v1.6 | 2026-10-30 — Schema answer expands shortcodes before stripping them, so a value shortcode
  *                      (e.g. an ACF options-page price) reaches the FAQPage schema instead of vanishing.
  * v1.7 | 2026-10-30 — Schema answer keeps a space between paragraphs, and is no longer cut to 50 words.
+ * v1.8 | 2026-12-19 — [faqs] reports the FAQs it renders, so a page that uses only the shortcode
+ *                     gets FAQPage schema; schema="false" now switches it off (#368).
  * v1.8 | 2026-11-07 — FAQ single pages can be switched off (scos_faq_singles_enabled); their URLs then
  *                      301 via Single_Url_Guard to the intent-goal page, scos_faq_single_redirect, or
  *                      scos_faq_archive_redirect. /faq/ now honours the archive redirect when the archive
@@ -900,9 +902,12 @@ class FAQ_Module {
 	 * [faqs ids="123,456" format="accordion" heading="h3" schema="true"]   manual selection
 	 * [faqs topic="pricing" format="accordion" heading="h3" schema="true"] all FAQs tagged with that scos_topic slug
 	 *
-	 * `ids` wins if both are supplied. Delegates to the block render so output and
-	 * schema behaviour are identical to the Gutenberg block and the Breakdance
-	 * `Scos_Faqs` element (both ultimately route through here).
+	 * `ids` wins if both are supplied. Delegates to the block render for the markup.
+	 *
+	 * Schema: FAQ_Schema_Graph finds block and Breakdance element FAQs by reading
+	 * the post's data, which a shortcode is not part of. So the shortcode reports
+	 * what it rendered through `scos_faq_ids_rendered`, the same action the
+	 * Breakdance element fires, unless schema="false".
 	 *
 	 * @since 1.0.0
 	 * @param array $atts Shortcode attributes.
@@ -928,11 +933,29 @@ class FAQ_Module {
 			$faq_ids = self::get_ids_by_topic( sanitize_title( (string) $atts['topic'] ) );
 		}
 
+		$faq_ids       = array_values( $faq_ids );
+		$enable_schema = 'true' === strtolower( (string) $atts['schema'] );
+
+		if ( $enable_schema && ! empty( $faq_ids ) ) {
+			// The post being rendered: inside a post loop this is the loop item, and
+			// FAQ_Schema_Graph ignores FAQs that do not belong to the page itself.
+			$current = get_post();
+
+			/** This action is documented in FAQ_Schema_Graph::collect_rendered_ids(). */
+			do_action(
+				'scos_faq_ids_rendered',
+				$faq_ids,
+				$current instanceof \WP_Post
+					? [ 'type' => 'post', 'object' => $current ]
+					: [ 'type' => 'none', 'object' => null ]
+			);
+		}
+
 		return FAQ_Block::render( [
-			'selectedFaqs'  => array_values( $faq_ids ),
+			'selectedFaqs'  => $faq_ids,
 			'displayFormat' => sanitize_key( (string) $atts['format'] ),
 			'headingLevel'  => sanitize_key( (string) $atts['heading'] ),
-			'enableSchema'  => 'true' === strtolower( (string) $atts['schema'] ),
+			'enableSchema'  => $enable_schema,
 		] );
 	}
 

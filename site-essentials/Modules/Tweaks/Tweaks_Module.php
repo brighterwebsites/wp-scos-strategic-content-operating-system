@@ -1,4 +1,5 @@
 <?php
+// v1.6 | 2026-12-18 — require_username_login tweak: login by username only (#123).
 // v1.5 | 2026-11-28 — REST restriction lets bw-social/ and scos/ through; named callback, also matches ?rest_route= (#95).
 // v1.4 | 2026-10-01 — disable_comments tweak (Comments_Disabler).
 // v1.3 | 2026-06-18
@@ -328,6 +329,11 @@ class Tweaks_Module implements Module_Interface {
 
             case 'hide_honeypot_from_agents':
                 $this->hide_honeypot_from_agents();
+                break;
+
+            case 'require_username_login':
+                // Core adds this at priority 20 in default-filters.php, before any plugin loads.
+                remove_filter( 'authenticate', 'wp_authenticate_email_password', 20 );
                 break;
 
             case 'disable_comments':
@@ -698,6 +704,7 @@ class Tweaks_Module implements Module_Interface {
             'disable_rest_api'         => false,
             'restrict_rest_users'      => false,
             'disable_comments'         => false,
+            'require_username_login'   => false,
             // SEO & Metadata Code Cleanup
             'remove_rsd_link'                 => false,
             'remove_wlw_link'                 => false,

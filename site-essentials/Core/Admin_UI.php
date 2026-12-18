@@ -1831,6 +1831,7 @@ class Admin_UI {
             'hide_honeypot_from_agents'       => isset( $enabled_tweaks['hide_honeypot_from_agents'] ),
             // Security & Hardening (added later)
             'disable_comments'                => isset( $enabled_tweaks['disable_comments'] ),
+            'require_username_login'          => isset( $enabled_tweaks['require_username_login'] ),
             // Legacy key — kept so previously saved data isn't lost
             'disable_embeds'                  => isset( $enabled_tweaks['disable_embeds'] ),
         ];

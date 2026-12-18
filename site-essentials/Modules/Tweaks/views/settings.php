@@ -1,4 +1,5 @@
 <?php
+// v1.7 | 2026-12-18 — Require Username Login toggle (Security & Hardening group) (#123).
 // v1.6 | 2026-10-01 — Disable Comments Site-wide toggle (Security & Hardening group).
 // v1.5 | 2026-09-28 — Breakdance "Use default editor" moved here from SEO → Redirections
 //                     (Admin UX/UI group). Option key unchanged: scos_breakdance_editor_guard.
@@ -76,6 +77,10 @@ $groups = [
             'disable_comments' => [
                 'label'       => __( 'Disable Comments Site-wide', 'site-essentials' ),
                 'description' => __( 'Closes comments and pingbacks on every post type, hides comments already stored, and removes the Comments admin menu, admin bar bubble, dashboard widget, <code>/wp/v2/comments</code> REST endpoints, pingback XML-RPC methods, the <code>X-Pingback</code> header and comment feeds. Nothing is deleted — switch it off and everything returns. <strong>WooCommerce product reviews keep working</strong>: products are left alone while WooCommerce is active.', 'site-essentials' ),
+            ],
+            'require_username_login' => [
+                'label'       => __( 'Require Username Login', 'site-essentials' ),
+                'description' => __( 'Stops people signing in with an email address: only the username is accepted. An email address is easy to find or guess; a username is not. Password reset by email still works. <strong>Leave this off on a store or membership site</strong> where customers sign in with their email address, and make sure every admin knows their username before you switch it on.', 'site-essentials' ),
             ],
         ],
     ],

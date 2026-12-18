@@ -492,7 +492,7 @@ class Brighter_Tweaks {
                 echo '<p>';
                 for ($i = 1; $i <= $total_pages; $i++) {
                     $link = add_query_arg([
-                        'page' => $embed ? 'site-essentials-essentials' : 'brighter_support',
+                        'page' => $embed ? 'site-essentials-performance' : 'brighter_support',
                         'tab' => $embed ? 'asset-preloading' : 'tweaks',
                         's' => $search,
                         'paged' => $i,

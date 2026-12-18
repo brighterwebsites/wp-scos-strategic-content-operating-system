@@ -44,7 +44,7 @@ if ( isset( $_POST['scos_ntfy_test'] ) && check_admin_referer( 'scos_ntfy_test' 
 			'title'    => __( 'Monitoring Test', 'site-essentials' ),
 			'priority' => 'default',
 			'tags'     => [ 'test', 'white_check_mark' ],
-			'click'    => admin_url( 'admin.php?page=site-essentials-essentials&tab=monitoring' ),
+			'click'    => admin_url( 'admin.php?page=site-essentials-performance&tab=monitoring' ),
 		]
 	);
 	$test_result = is_wp_error( $result ) ? 'failed' : 'success';

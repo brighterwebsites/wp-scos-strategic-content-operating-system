@@ -2,6 +2,8 @@
 /**
  * Settings — API Settings tab
  *
+ * v1.2 | 2026-12-18 — Endpoint list: dropped two FAQ routes the token API never registers;
+ *                      the FAQ editor routes are named under their own namespace (#101).
  * v1.1 | 2026-05-19
  *
  * SCOS design system: scos-card, scos-form, scos-btn, scos-input--mono.
@@ -171,10 +173,18 @@ X-Brighter-Token: <?php echo $has_token ? esc_html( substr( $token, 0, 8 ) ) . '
 			<tbody>
 				<tr><th><code>GET /posts</code></th><td><?php esc_html_e( 'All public post types with content data', 'site-essentials' ); ?></td></tr>
 				<tr><th><code>GET /faqs</code></th><td><?php esc_html_e( 'All FAQ entries', 'site-essentials' ); ?></td></tr>
-				<tr><th><code>GET /faqs/search?q=</code></th><td><?php esc_html_e( 'Search FAQs by keyword', 'site-essentials' ); ?></td></tr>
-				<tr><th><code>GET /faqs/export</code></th><td><?php esc_html_e( 'Export FAQs (admin only)', 'site-essentials' ); ?></td></tr>
 			</tbody>
 		</table>
+		<p class="description">
+			<?php
+			printf(
+				/* translators: 1: REST route, 2: REST route */
+				esc_html__( 'The FAQ editor routes (%1$s and %2$s) belong to the FAQ module. They are for logged-in editors only and do not accept the token.', 'site-essentials' ),
+				'<code>site-essentials/v1/faqs</code>',
+				'<code>site-essentials/v1/faqs/search</code>'
+			);
+			?>
+		</p>
 	</div>
 </div>
 

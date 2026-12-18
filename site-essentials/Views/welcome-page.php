@@ -78,7 +78,7 @@ $cards = [
 		'module_id' => 'tweaks',
 		'title'     => __( 'Performance', 'site-essentials' ),
 		'desc'      => __( 'WordPress core tweaks, image optimisation, script management, and asset preloading.', 'site-essentials' ),
-		'url'       => admin_url( 'admin.php?page=site-essentials-essentials' ),
+		'url'       => admin_url( 'admin.php?page=site-essentials-performance' ),
 		'guide'     => 'https://brighterwebsites.com.au/software/performance/',
 		'icon'      => 'tweaks',
 		'tier'      => 'basic',

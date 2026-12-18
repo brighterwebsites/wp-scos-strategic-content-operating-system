@@ -35,6 +35,7 @@
  * v1.9 | 2026-11-27 — get_by_ids() leaves out FAQs with no visible answer (has_visible_answer()), so a
  *                      published stub never shows as an empty question, and page and schema list the same
  *                      FAQs (#248). Pass $answered_only = false to get them all.
+ * v1.10 | 2026-12-18 — Admin menu sits directly below Reviews (#119).
  *
  * @package    SiteEssentials
  * @subpackage Modules\CustomPosts\FAQ
@@ -232,7 +233,7 @@ class FAQ_Module {
 			'capability_type'     => 'post',
 			'has_archive'         => $archive_enabled ? 'faq' : false,
 			'hierarchical'        => true,   // Enables parent/child FAQ grouping
-			'menu_position'       => 25,
+			'menu_position'       => 22, // Directly below Projects (20) and Reviews (21).
 			'menu_icon'           => 'dashicons-editor-help',
 			'show_in_rest'        => true,
 			'supports'            => [ 'title', 'editor', 'revisions', 'page-attributes' ],

@@ -126,7 +126,10 @@ class Brighter_API {
         }
 
         // Only clear cache for relevant post types
-        $relevant_types = array('post', 'page', 'folio', 'kb', 'news', 'faq', 'projects');
+        $relevant_types = array_merge(
+            array('post', 'page', 'faq'),
+            wp_list_pluck(Brighter_API_Endpoints::get_optional_endpoints(), 'post_type')
+        );
         if (in_array($post->post_type, $relevant_types, true)) {
             Brighter_API_Endpoints::clear_cache();
         }

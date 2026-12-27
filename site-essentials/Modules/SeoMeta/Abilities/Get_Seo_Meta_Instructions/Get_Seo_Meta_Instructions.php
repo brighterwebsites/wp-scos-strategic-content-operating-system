@@ -3,9 +3,9 @@
  * Get SEO Meta Instructions — WordPress Ability
  *
  * Returns how SCOS SEO meta is written: the meta keys, length limits, rules
- * per field and per content type, vocabulary to avoid and the site's brand
- * voice. Any agent or tool that writes SEO meta calls this first, so every
- * writer follows the same rules.
+ * per field and per content type, and vocabulary to avoid. Any agent or tool
+ * that writes SEO meta calls this first, so every writer follows the same
+ * rules. The voice to match is the page's own content, not a voice file.
  *
  * Tool ability — no AI inside, and it works on a site with no AI plugin.
  * All logic lives in Seo_Meta_Instructions; this class only exposes it.
@@ -49,7 +49,7 @@ class Get_Seo_Meta_Instructions extends Abstract_Scos_Ability {
 		}
 		wp_register_ability( 'scos/get-seo-meta-instructions', [
 			'label'         => __( 'SCOS: Get SEO Meta Instructions', 'site-essentials' ),
-			'description'   => __( 'Returns the rules for writing SCOS SEO meta (breadcrumb label, meta title, meta description, TLDR summary): the meta keys, length limits, how to write each field for the post\'s content type, vocabulary to avoid and the site\'s brand voice. Call this before writing or updating SEO meta by any route. Read-only, no AI inside.', 'site-essentials' ),
+			'description'   => __( 'Returns the rules for writing SCOS SEO meta (breadcrumb label, meta title, meta description, TLDR summary): the meta keys, length limits, how to write each field for the post\'s content type, and vocabulary to avoid. Meta matches the voice of the page content. Call this before writing or updating SEO meta by any route. Read-only, no AI inside.', 'site-essentials' ),
 			'category'      => 'scos-seo-meta',
 			'ability_class' => self::class,
 			'meta'          => [
@@ -138,10 +138,6 @@ class Get_Seo_Meta_Instructions extends Abstract_Scos_Ability {
 					'type'        => 'array',
 					'description' => 'Words and phrases that must not appear.',
 					'items'       => [ 'type' => 'string' ],
-				],
-				'voice'                => [
-					'type'        => 'object',
-					'description' => 'Site brand voice: found (bool), source (file), text. Empty text when the site has none.',
 				],
 				'editorial_guidelines' => [
 					'type'        => 'string',

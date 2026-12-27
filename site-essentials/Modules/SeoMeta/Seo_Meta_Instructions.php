@@ -13,9 +13,10 @@
  * Exposed to agents as the scos/get-seo-meta-instructions ability and to
  * WP-CLI as `wp scos seo-meta-instructions`.
  *
- * What is shared with every other kind of writing — the business, the brand
- * voice, the vocabulary to avoid, the page's purpose — comes from
- * Core\Writing_Context.
+ * What is shared with every other kind of writing — the business, the
+ * vocabulary to avoid, the page's purpose — comes from Core\Writing_Context.
+ * The site's brand voice file is not sent: meta follows the voice of the
+ * content it describes (see general_rules()).
  *
  * Site plugins extend or override the result through the
  * `scos_seo_meta_instructions` filter — that is where site-specific rules and
@@ -29,6 +30,8 @@
  *                      products never mention price or stock; shared parts moved to Writing_Context.
  * v1.2 | 2026-09-30 — TLDR is a field here too; the post's search intent goal is returned.
  * v1.3 | 2026-10-18 — The post's target query (scos_seo_target_query) is returned.
+ * v1.4 | 2026-12-27 — Meta matches the voice of the page content; the brand voice file and the
+ *                      missing-voice note are no longer part of the result.
  */
 
 declare( strict_types=1 );
@@ -45,7 +48,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Seo_Meta_Instructions {
 
 	/** Bump when the shipped rules change, so consumers can tell. */
-	const VERSION = '1.3';
+	const VERSION = '1.4';
 
 	/**
 	 * Build the instructions for a post, a post type, or the site in general.
@@ -89,8 +92,6 @@ class Seo_Meta_Instructions {
 			$fields[ $key ] = $field;
 		}
 
-		$voice = Writing_Context::voice();
-
 		$instructions = [
 			'version'              => self::VERSION,
 			'content_type'         => $content_type,
@@ -110,7 +111,6 @@ class Seo_Meta_Instructions {
 			'fields'               => $fields,
 			'general_rules'        => self::general_rules(),
 			'avoid'                => Writing_Context::avoid(),
-			'voice'                => $voice,
 			'editorial_guidelines' => Ability_Support::get_guidelines_for_prompt( [ 'site', 'copy' ] ),
 			'facts'                => [],
 			'saving'               => [
@@ -119,7 +119,7 @@ class Seo_Meta_Instructions {
 				'Count before saving. A value outside its min–max is wrong, not close enough.',
 				'Never write to _seopress_* keys.',
 			],
-			'notes'                => $voice['found'] ? [] : [ Writing_Context::missing_voice_note() ],
+			'notes'                => [],
 		];
 
 		/**
@@ -218,6 +218,7 @@ class Seo_Meta_Instructions {
 			'No invented claims — nothing that is not present in the content or the supplied facts.',
 			'State facts directly, as facts about the subject. Never refer to the page, listing, description or specifications as a source ("is listed as", "the description says", "the page shows").',
 			'When the content gives two different figures for the same thing, use the more specific one and say it once.',
+			'Match the voice of the content: same person (I, we or you), same tone, same plain words. Don\'t make it sound more formal or more salesy than the page. Use Australian spelling. No em or en dashes.',
 		];
 	}
 

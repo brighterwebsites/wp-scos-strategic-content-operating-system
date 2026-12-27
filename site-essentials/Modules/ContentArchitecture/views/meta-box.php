@@ -15,12 +15,23 @@
  *   $intent_goal_faq_summary array|null  from Intent_Goal_Resolver::get_faq_summary()
  *   $faq_module_active       bool  true when SCOS_FAQ_ACTIVE is defined
  *
+ * v1.1 | 2026-12-19 — Content stats that are zero (words, H2s, images, internal links)
+ *                     get a warning state so gaps stand out (#106).
+ *
  * @package SiteEssentials
  */
 
 defined( 'ABSPATH' ) || exit;
 
 $ca_purpose_options = \SiteEssentials\Modules\ContentArchitecture\Meta_Fields::purpose_options();
+
+// A stat of zero is a gap: mark the tile so it stands out from healthy numbers.
+$ca_stat_attrs = static function ( $value ) {
+	if ( 0 !== (int) $value ) {
+		return 'class="scos-ca-stat"';
+	}
+	return 'class="scos-ca-stat scos-ca-stat--warn" title="' . esc_attr__( 'None found on this page', 'site-essentials' ) . '"';
+};
 ?>
 
 <div class="scos-ca-wrap">
@@ -339,8 +350,8 @@ $ca_purpose_options = \SiteEssentials\Modules\ContentArchitecture\Meta_Fields::p
 			<div class="scos-ca-section">
 				<h4 class="scos-ca-section-title"><?php esc_html_e( 'Content Stats', 'site-essentials' ); ?></h4>
 				<div class="scos-ca-stats-grid">
-					<div class="scos-ca-stat">
-						<span class="scos-ca-stat-value"><?php echo number_format( $analysis['word_count'] ); ?></span>
+					<div <?php echo $ca_stat_attrs( $analysis['word_count'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the helper. ?>>
+						<span class="scos-ca-stat-value"><?php echo esc_html( number_format( (int) $analysis['word_count'] ) ); ?></span>
 						<span class="scos-ca-stat-label"><?php esc_html_e( 'Words', 'site-essentials' ); ?></span>
 					</div>
 					<div class="scos-ca-stat">
@@ -355,11 +366,11 @@ $ca_purpose_options = \SiteEssentials\Modules\ContentArchitecture\Meta_Fields::p
 						</span>
 						<span class="scos-ca-stat-label"><?php esc_html_e( 'Read Time', 'site-essentials' ); ?></span>
 					</div>
-					<div class="scos-ca-stat">
+					<div <?php echo $ca_stat_attrs( $analysis['h2_count'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the helper. ?>>
 						<span class="scos-ca-stat-value"><?php echo esc_html( $analysis['h2_count'] ); ?></span>
 						<span class="scos-ca-stat-label"><?php esc_html_e( 'H2s', 'site-essentials' ); ?></span>
 					</div>
-					<div class="scos-ca-stat">
+					<div <?php echo $ca_stat_attrs( $analysis['image_count'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the helper. ?>>
 						<span class="scos-ca-stat-value"><?php echo esc_html( $analysis['image_count'] ); ?></span>
 						<span class="scos-ca-stat-label"><?php esc_html_e( 'Images', 'site-essentials' ); ?></span>
 					</div>
@@ -370,7 +381,7 @@ $ca_purpose_options = \SiteEssentials\Modules\ContentArchitecture\Meta_Fields::p
 			<div class="scos-ca-section">
 				<h4 class="scos-ca-section-title"><?php esc_html_e( 'Links from This Page', 'site-essentials' ); ?></h4>
 				<div class="scos-ca-stats-grid scos-ca-stats-grid--2">
-					<div class="scos-ca-stat">
+					<div <?php echo $ca_stat_attrs( $analysis['links_to_internal'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the helper. ?>>
 						<span class="scos-ca-stat-value"><?php echo esc_html( $analysis['links_to_internal'] ); ?></span>
 						<span class="scos-ca-stat-label"><?php esc_html_e( 'Internal', 'site-essentials' ); ?></span>
 					</div>

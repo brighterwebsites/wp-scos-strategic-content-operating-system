@@ -201,6 +201,16 @@
 	margin-top: 2px;
 }
 
+/* A stat of zero: a gap worth a look. Fallbacks cover a screen without tokens.css. */
+.scos-ca-stat--warn {
+	background: var(--scos-warning-soft, #fffbeb);
+	border-color: var(--scos-warning-border, #fde68a);
+}
+.scos-ca-stat--warn .scos-ca-stat-value,
+.scos-ca-stat--warn .scos-ca-stat-label {
+	color: var(--scos-warning, #b45309);
+}
+
 /* Link detail lists */
 .scos-ca-link-list {
 	margin-top: 8px;

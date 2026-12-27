@@ -23,9 +23,10 @@
  *
  * @package    SiteEssentials
  * @subpackage Modules\SeoMeta
- * @version    1.6 | 2026-11-26
+ * @version    1.8 | 2026-12-27
  * @since      1.0.0
  *
+ * v1.8 | 2026-12-27 — article:section reads scos_topic first, altc_topic as the legacy fallback (#387).
  * v1.7 | 2026-11-26 — Archive og:updated_time formatted as UTC (was GMT labelled with the site offset).
  * v1.6 | 2026-11-26 — Robots, canonical, archive base URL and paged URL now come from
  *                      Url_Seo_State, shared with the sitemaps and scos/get-url-seo-state
@@ -260,10 +261,17 @@ class Head_Output {
 				echo '<meta property="article:author" content="' . esc_url( $author_url ) . '" />' . "\n";
 			}
 
-			// article:section — first ALTC topic assigned to this post
-			$topics = wp_get_post_terms( $pid, 'altc_topic', [ 'fields' => 'names' ] );
-			if ( ! empty( $topics ) && ! is_wp_error( $topics ) ) {
-				echo '<meta property="article:section" content="' . esc_attr( $topics[0] ) . '" />' . "\n";
+			// article:section — first topic assigned to this post. scos_topic is the
+			// current taxonomy; altc_topic is read only for posts not yet migrated (#387).
+			foreach ( [ 'scos_topic', 'altc_topic' ] as $topic_tax ) {
+				if ( ! taxonomy_exists( $topic_tax ) ) {
+					continue;
+				}
+				$topics = wp_get_post_terms( $pid, $topic_tax, [ 'fields' => 'names' ] );
+				if ( ! empty( $topics ) && ! is_wp_error( $topics ) ) {
+					echo '<meta property="article:section" content="' . esc_attr( $topics[0] ) . '" />' . "\n";
+					break;
+				}
 			}
 		} else {
 			// Static page: og:updated_time instead of article times

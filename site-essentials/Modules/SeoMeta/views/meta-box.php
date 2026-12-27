@@ -287,7 +287,7 @@ if ( ! empty( $archive_page ) ) {
 				</p>
 			<?php else : ?>
 				<p class="scos-seo-help">
-					<?php esc_html_e( 'Prevent this post\'s "Last Modified" timestamp from changing on each save. Useful when making minor edits. Uncheck when publishing a major update.', 'site-essentials' ); ?>
+					<?php esc_html_e( 'Prevent this post\'s "Last Modified" timestamp from changing on each save. Useful when making minor edits. Uncheck when publishing a major update. This is the date search engines, the XML sitemap (lastmod), schema (dateModified) and the REST API all read.', 'site-essentials' ); ?>
 				</p>
 			<?php endif; ?>
 		</div>

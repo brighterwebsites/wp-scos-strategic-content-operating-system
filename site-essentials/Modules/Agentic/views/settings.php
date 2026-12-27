@@ -126,7 +126,7 @@ defined( 'ABSPATH' ) || exit;
 		<div class="scos-card__header scos-card__header--plain">
 			<h2 class="scos-card__title"><?php esc_html_e( 'Search for agents', 'site-essentials' ); ?></h2>
 			<p class="scos-card__desc">
-				<?php esc_html_e( 'Lets an AI agent search the whole site in one request instead of crawling it. Results come back as Markdown, best match first, from the same search as the MCP search_content tool. Only pages the site search already shows visitors are included, and noindex pages are left out.', 'site-essentials' ); ?>
+				<?php esc_html_e( 'Lets an AI agent search the whole site in one request instead of crawling it. Results come back as Markdown, best match first, from the same search as the MCP search_content tool. Only pages the site search already shows visitors are included, and noindex pages are left out of search, the content list and topic counts. An agent that already has a noindex page\'s address can still read it.', 'site-essentials' ); ?>
 			</p>
 		</div>
 		<div class="scos-card__body">

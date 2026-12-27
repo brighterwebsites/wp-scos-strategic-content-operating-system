@@ -2,8 +2,9 @@
 /**
  * Markdown Renderer
  *
- * v1.5 | 2026-12-03
+ * v1.6 | 2026-12-27
  *
+ * v1.6 | 2026-12-27 — Front matter carries the page's TLDR (#381).
  * v1.5 | 2026-12-03 — Front matter carries an agent: block pointing at
  *                     /.well-known/search when Search for Agents is on (#335).
  * v1.4 | 2026-11-27 — A tag with a stray quote (a builder ID field used to inject attributes)
@@ -141,6 +142,7 @@ class Markdown_Renderer {
 	 * Matches Cloudflare's "Markdown for Agents" field priority:
 	 *   title       — scos_seo_title meta, else WordPress post title
 	 *   description — scos_seo_description meta, else excerpt
+	 *   tldr        — scos_seo_tldr meta as plain text (SCOS addition, not a Cloudflare field)
 	 *   image       — featured image URL (primary og:image source on these sites)
 	 *
 	 * Returns empty string when no fields have values (frontmatter block omitted
@@ -175,6 +177,12 @@ class Markdown_Renderer {
 		}
 		if ( '' !== $desc ) {
 			$fields['description'] = $desc;
+		}
+
+		// tldr: the page's approved short answer (#381).
+		$tldr = Content_API::tldr( $pid );
+		if ( '' !== $tldr ) {
+			$fields['tldr'] = $tldr;
 		}
 
 		// image: featured image URL — primary og:image source on these sites.

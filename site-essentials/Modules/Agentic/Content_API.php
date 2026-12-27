@@ -19,6 +19,9 @@
  * v1.4 | 2026-11-30 — Every post type the site's own search shows (products,
  *                      projects, CPTs), not only posts and pages. Optional
  *                      `type` filter; results carry `type`.
+ * v1.5 | 2026-12-27 — /content/{slug} returns the page's TLDR as `tldr` (#381).
+ * v1.4 | 2026-12-27 — /list leaves noindex posts out, as /search does; /content/{slug}
+ *                      still returns them (#384).
  * v1.3 | 2026-11-30 — v2 intent/purpose (#170): results carry v2 keys; filters
  *                      accept old or new keys and match either in the database.
  * v1.2 | 2026-10-25 — /content/{slug} returns the rendered Markdown that
@@ -216,7 +219,16 @@ class Content_API {
 		$posts = get_posts( $args );
 		update_meta_cache( 'post', wp_list_pluck( $posts, 'ID' ) );
 
-		return new \WP_REST_Response( array_map( [ __CLASS__, 'format_lightweight' ], $posts ), 200 );
+		// noindex controls discovery: the list leaves those posts out, as search does.
+		// /content/{slug} still returns one when asked for by slug (#384).
+		$listed = [];
+		foreach ( $posts as $post ) {
+			if ( ! Content_Search::is_noindex( (int) $post->ID ) ) {
+				$listed[] = $post;
+			}
+		}
+
+		return new \WP_REST_Response( array_map( [ __CLASS__, 'format_lightweight' ], $listed ), 200 );
 	}
 
 	/**
@@ -265,6 +277,13 @@ class Content_API {
 			'content'        => $content,
 			'format'         => $format,
 		];
+
+		// The page's approved short answer. Read from the meta, so it does not depend
+		// on the page template printing it (#381).
+		$tldr = self::tldr( (int) $post->ID );
+		if ( '' !== $tldr ) {
+			$response['tldr'] = $tldr;
+		}
 
 		if ( Content_Topics::available() ) {
 			$response['topics'] = Content_Topics::for_post( $post );
@@ -423,6 +442,23 @@ class Content_API {
 	 */
 	private static function ca_value( \WP_Post $post, string $field ): string {
 		return Content_Search::ca_value( $post, $field );
+	}
+
+	/**
+	 * A post's TLDR (scos_seo_tldr) as one line of plain text, or '' when it has none.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string
+	 */
+	public static function tldr( int $post_id ): string {
+		$raw = (string) get_post_meta( $post_id, 'scos_seo_tldr', true );
+		if ( '' === trim( $raw ) ) {
+			return '';
+		}
+		// Block tags become spaces first, so list items and paragraphs don't run together.
+		$text = wp_strip_all_tags( (string) preg_replace( '#<(/?(p|li|ul|ol|div|h[1-6])\b[^>]*|br\s*/?)>#i', ' ', $raw ) );
+		$text = html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		return trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
 	}
 
 	/**

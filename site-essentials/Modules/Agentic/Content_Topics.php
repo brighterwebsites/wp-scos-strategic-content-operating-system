@@ -3,6 +3,7 @@
  * Agentic — Content Topics
  *
  * v1.0 | 2026-12-17
+ * v1.1 | 2026-12-27 — Counts leave out posts that are noindex by their post type's default (#384).
  *
  * The site's topics (Content Architecture's scos_topic taxonomy) as agents see
  * them: on each search, list and content result, as a `topic` filter on search
@@ -32,6 +33,7 @@
 namespace SiteEssentials\Modules\Agentic;
 
 use SiteEssentials\Core\Cache_Helper;
+use SiteEssentials\Modules\SeoMeta\Archive_Settings;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -189,7 +191,32 @@ class Content_Topics {
 
 		// term ID => [ post ID => true ], so a post under a parent and its child counts once.
 		$posts = [];
+		// The meta query above covers a post's own robots. A post type whose default is
+		// noindex needs the full rule, so those sites pay for one meta load per chunk (#384).
+		$type_default_noindex = false;
+		if ( class_exists( Archive_Settings::class ) ) {
+			foreach ( $types as $type ) {
+				if ( in_array( 'noindex', Archive_Settings::single_robots( (string) $type ), true ) ) {
+					$type_default_noindex = true;
+					break;
+				}
+			}
+		}
+
 		foreach ( array_chunk( array_map( 'intval', (array) $ids ), self::CHUNK ) as $chunk ) {
+			if ( $type_default_noindex ) {
+				update_meta_cache( 'post', $chunk );
+				$kept = [];
+				foreach ( $chunk as $id ) {
+					if ( ! Content_Search::is_noindex( $id ) ) {
+						$kept[] = $id;
+					}
+				}
+				$chunk = $kept;
+				if ( empty( $chunk ) ) {
+					continue;
+				}
+			}
 			$rows = wp_get_object_terms( $chunk, self::TAXONOMY, [ 'fields' => 'all_with_object_id' ] );
 			if ( ! is_array( $rows ) ) {
 				continue;

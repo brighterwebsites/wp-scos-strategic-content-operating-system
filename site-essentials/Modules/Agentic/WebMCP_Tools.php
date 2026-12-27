@@ -123,7 +123,7 @@ class WebMCP_Tools {
 			[
 				'name'        => 'get_content',
 				'title'       => 'Read one page or article',
-				'description' => sprintf( 'Get the full text of one %s item (page, article, product, …) by its slug. Use search_content or list_content first to find the slug, and pass its type too when you have it.', $site ),
+				'description' => sprintf( 'Get the full text of one %s item (page, article, product, …) by its slug. Use search_content or list_content first to find the slug, and pass its type too when you have it. The record carries the page\'s short answer as tldr when it has one.', $site ),
 				'inputSchema' => [
 					'type'       => 'object',
 					'properties' => [

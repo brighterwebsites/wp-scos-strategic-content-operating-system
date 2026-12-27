@@ -2,8 +2,9 @@
 /**
  * Agentic — OpenAPI 3.1 Description + Health Endpoint
  *
- * v1.10 | 2026-12-19
+ * v1.11 | 2026-12-27
  *
+ * v1.11 | 2026-12-27 — tldr on the full content record (#381).
  * v1.10 | 2026-12-19 — info.description matches the operations listed: it no longer says nothing sends
  *                      on a site where POST /enquiry/send is on (#373).
  * v1.9 | 2026-12-17 — topic parameter on search and list; topics on results; content_topics in site-info.
@@ -597,6 +598,7 @@ class OpenAPI_Spec {
 				'modified_date'  => [ 'type' => 'string', 'format' => 'date', 'description' => 'When the item was last changed. Use this, not published_date, to judge how current it is.' ],
 				'purpose'        => [ 'type' => 'string' ],
 				'intent'         => [ 'type' => 'string' ],
+				'tldr'           => [ 'type' => 'string', 'description' => 'The page\'s short answer, written and approved by the site owner. Left out when the page has none.' ],
 				'topics'         => self::schema_topics(),
 				'content'        => [
 					'type'        => 'string',

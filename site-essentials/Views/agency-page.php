@@ -127,6 +127,20 @@ $page_url = admin_url( 'admin.php' );
 							</tr>
 							<tr>
 								<th>
+									<label for="se_agency_update_emails_failures_only"><?php esc_html_e( 'Auto-update emails', 'site-essentials' ); ?></label>
+									<div class="scos-form__slug">se_agency_update_emails_failures_only</div>
+								</th>
+								<td>
+									<label class="scos-checkbox-row">
+										<input type="checkbox" id="se_agency_update_emails_failures_only" name="se_agency_update_emails_failures_only"
+											value="1" <?php checked( \SiteEssentials\Core\Update_Emails::failures_only() ); ?> />
+										<?php esc_html_e( 'Only email when auto-updates fail', 'site-essentials' ); ?>
+									</label>
+									<p class="description"><?php esc_html_e( 'On: no email when core, plugin and theme auto-updates all succeed. Off: WordPress emails after every run. Either way, the email goes to the site admin and the support email above.', 'site-essentials' ); ?></p>
+								</td>
+							</tr>
+							<tr>
+								<th>
 									<label for="se_agency_phone"><?php esc_html_e( 'Support phone', 'site-essentials' ); ?></label>
 									<div class="scos-form__slug">se_agency_phone</div>
 								</th>

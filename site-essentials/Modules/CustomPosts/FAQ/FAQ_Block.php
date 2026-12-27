@@ -10,6 +10,7 @@
  * Schema is contributed to the unified site graph by FAQ_Schema_Graph via
  * the `scos_schema_graph_items` filter.
  *
+ * v1.2 | 2026-12-19 — Empty states show to editors only; visitors get no output (#368).
  * v1.1 | 2026-06-03
  *
  * @package    SiteEssentials
@@ -110,12 +111,12 @@ class FAQ_Block {
 			: 'h3';
 
 		if ( empty( $selected_faqs ) ) {
-			return '<p>' . esc_html__( 'No FAQs selected.', 'site-essentials' ) . '</p>';
+			return self::empty_state( __( 'No FAQs selected.', 'site-essentials' ) );
 		}
 
 		$faqs = FAQ_Module::get_by_ids( $selected_faqs );
 		if ( empty( $faqs ) ) {
-			return '<p>' . esc_html__( 'No FAQs found.', 'site-essentials' ) . '</p>';
+			return self::empty_state( __( 'No FAQs found.', 'site-essentials' ) );
 		}
 
 		ob_start();
@@ -145,5 +146,22 @@ class FAQ_Block {
 		</div>
 		<?php
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Message for an empty block or shortcode.
+	 *
+	 * A hint for whoever is building the page, not for visitors: people who
+	 * cannot edit posts get no output at all.
+	 *
+	 * @since 1.2.0
+	 * @param string $message Translated message.
+	 * @return string
+	 */
+	private static function empty_state( string $message ): string {
+		if ( ! current_user_can( 'edit_posts' ) ) {
+			return '';
+		}
+		return '<p>' . esc_html( $message ) . '</p>';
 	}
 }

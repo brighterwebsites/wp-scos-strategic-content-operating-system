@@ -19,6 +19,8 @@
  * v1.4 | 2026-11-30 — Every post type the site's own search shows (products,
  *                      projects, CPTs), not only posts and pages. Optional
  *                      `type` filter; results carry `type`.
+ * v1.4 | 2026-12-27 — /list leaves noindex posts out, as /search does; /content/{slug}
+ *                      still returns them (#384).
  * v1.3 | 2026-11-30 — v2 intent/purpose (#170): results carry v2 keys; filters
  *                      accept old or new keys and match either in the database.
  * v1.2 | 2026-10-25 — /content/{slug} returns the rendered Markdown that
@@ -216,7 +218,16 @@ class Content_API {
 		$posts = get_posts( $args );
 		update_meta_cache( 'post', wp_list_pluck( $posts, 'ID' ) );
 
-		return new \WP_REST_Response( array_map( [ __CLASS__, 'format_lightweight' ], $posts ), 200 );
+		// noindex controls discovery: the list leaves those posts out, as search does.
+		// /content/{slug} still returns one when asked for by slug (#384).
+		$listed = [];
+		foreach ( $posts as $post ) {
+			if ( ! Content_Search::is_noindex( (int) $post->ID ) ) {
+				$listed[] = $post;
+			}
+		}
+
+		return new \WP_REST_Response( array_map( [ __CLASS__, 'format_lightweight' ], $listed ), 200 );
 	}
 
 	/**

@@ -340,8 +340,9 @@ class Url_Seo_State {
 		} else {
 			unset( $robots['noindex'] );
 			$robots['max-image-preview'] = 'large';
-			$robots['max-snippet']       = -1;
-			$robots['max-video-preview'] = -1;
+			// Strings: wp_robots() prints "name:value" only for a string value (#386).
+			$robots['max-snippet']       = '-1';
+			$robots['max-video-preview'] = '-1';
 		}
 
 		foreach ( [ 'nofollow', 'noimageindex', 'nosnippet' ] as $d ) {

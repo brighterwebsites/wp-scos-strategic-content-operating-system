@@ -25,6 +25,9 @@
  *   was empty and agents got no text. Legacy aggregation is now only a fallback.
  *   backfill() re-analyses published posts with no stored Markdown (wp scos ca analyse).
  *   A failed render no longer overwrites existing Markdown with an empty string.
+ * v1.9.0 | 2026-12-27 — A save always re-analyses: the analysis stamp and the cached render are
+ *   cleared on save_post as well as on a builder save. With "freeze modified date" on,
+ *   post_modified does not move, so edits were skipped and the stored Markdown went stale (#388).
  *
  * @package    SiteEssentials
  * @subpackage Modules\ContentArchitecture
@@ -92,7 +95,24 @@ class Content_Analysis {
 		if ( 'publish' !== $post->post_status ) {
 			return;
 		}
+		self::mark_stale( (int) $post_id );
 		self::schedule_analysis( $post_id );
+	}
+
+	/**
+	 * Make the next analyze() run read the page again.
+	 *
+	 * analyze() skips a post whose scos_ca_last_analyzed equals post_modified, and the
+	 * cached render is keyed on post_modified. With "freeze modified date" on, a save
+	 * leaves post_modified where it was, so both would keep the old content (#388).
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	private static function mark_stale( int $post_id ): void {
+		delete_post_meta( $post_id, 'scos_ca_last_analyzed' );
+		if ( class_exists( Rendered_Content_Extractor::class ) ) {
+			Rendered_Content_Extractor::forget( $post_id );
+		}
 	}
 
 	/**
@@ -213,8 +233,8 @@ class Content_Analysis {
 		if ( 'publish' !== $post->post_status ) {
 			return;
 		}
-		// Clear the timestamp so the skip-condition in analyze() doesn't block this run.
-		delete_post_meta( $post_id, 'scos_ca_last_analyzed' );
+		// Clear the timestamp and the cached render so analyze() reads the saved page.
+		self::mark_stale( $post_id );
 		self::schedule_analysis( $post_id );
 	}
 

@@ -5,6 +5,7 @@
  * v1.0 | 2026-12-03
  * v1.1 | 2026-12-10 — Body text is read through Page_Markdown.
  * v1.2 | 2026-12-17 — Results carry their topics; optional `topic` filter (Content_Topics).
+ * v1.3 | 2026-12-27 — is_noindex() is public and follows the post type's default robots too (#384).
  *
  * The one site search agents use. Called by GET /wp-json/scos/v1/search
  * (and so the MCP and WebMCP search_content tool, which call that route)
@@ -34,6 +35,8 @@
  */
 
 namespace SiteEssentials\Modules\Agentic;
+
+use SiteEssentials\Modules\SeoMeta\Url_Seo_State;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -347,7 +350,21 @@ class Content_Search {
 		return $score;
 	}
 
-	private static function is_noindex( int $post_id ): bool {
+	/**
+	 * Whether a post is noindex, by the rule the page itself prints: its own
+	 * scos_seo_robots, else its post type's default.
+	 *
+	 * noindex controls discovery, not access: a noindex post is left out of
+	 * search, the list and topic counts, and can still be read by slug (#384).
+	 * Call update_meta_cache() for a batch of posts first.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	public static function is_noindex( int $post_id ): bool {
+		if ( class_exists( Url_Seo_State::class ) ) {
+			return Url_Seo_State::post_is_noindex( $post_id );
+		}
 		return in_array( 'noindex', (array) get_post_meta( $post_id, 'scos_seo_robots', true ), true );
 	}
 

@@ -19,6 +19,7 @@
  * @subpackage Modules\SeoMeta\Abilities\Get_Url_Seo_State
  *
  * v1.0 | 2026-11-26
+ * v1.1 | 2026-12-27 — Description covers old redirected URLs and file URLs (#389, #390).
  */
 
 declare( strict_types=1 );
@@ -51,7 +52,7 @@ class Get_Url_Seo_State extends Abstract_Scos_Ability {
 		}
 		wp_register_ability( 'scos/get-url-seo-state', [
 			'label'         => __( 'SCOS: Get URL SEO State', 'site-essentials' ),
-			'description'   => __( 'For up to 50 front-end URLs or post IDs: the robots directives the page serves, its canonical, whether it is in the XML and HTML sitemaps, and any redirect or 410 that runs first. Each value names its source (post, post_type_default, archive_setting, blog_public, wordpress_default…). warnings lists where the page and the sitemaps disagree, e.g. noindex but listed in the sitemap. Covers posts, pages, custom post types and archives (categories and other terms, CPT archives, author, date, blog, search). Read-only, no AI inside.', 'site-essentials' ),
+			'description'   => __( 'For up to 50 front-end URLs or post IDs: the robots directives the page serves, its canonical, whether it is in the XML and HTML sitemaps, and any redirect or 410 that runs first. Each value names its source (post, post_type_default, archive_setting, blog_public, wordpress_default…). warnings lists where the page and the sitemaps disagree, e.g. noindex but listed in the sitemap. Covers posts, pages, custom post types and archives (categories and other terms, CPT archives, author, date, blog, search). An old URL that redirects reports the redirect and is not counted as listed in the sitemaps: check its target for that. A URL served as a file (sitemap.xml, robots.txt, llms.txt, .well-known, feeds) returns error not_a_page. Read-only, no AI inside.', 'site-essentials' ),
 			'category'      => 'scos-seo-meta',
 			'ability_class' => self::class,
 			'meta'          => [

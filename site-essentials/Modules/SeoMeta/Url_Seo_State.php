@@ -23,8 +23,11 @@
  *
  * @package    SiteEssentials
  * @subpackage Modules\SeoMeta
- * @version    1.9 | 2026-11-26
+ * @version    1.10 | 2026-12-27
  *
+ * v1.10 | 2026-12-27 — report(): an old path that redirects to a post's current URL is not "listed" in
+ *                      the sitemaps (#389). context_for_url(): sitemaps, robots.txt, llms.txt, .well-known
+ *                      routes and feeds return a not_a_page error instead of the blog archive (#390).
  * v1.9 | 2026-11-26 — The live WooCommerce shop is recognised as the product archive (WooCommerce sets
  *                      the shop Page as the queried object), so it gets SCOS head output (#282).
  * v1.8 | 2026-11-26 — XML vs HTML rule table (#281): the HTML sitemap leaves out non-self canonical
@@ -153,6 +156,16 @@ class Url_Seo_State {
 
 		$vars = self::query_vars_for_request( $path, $query );
 
+		// Sitemaps, robots.txt, llms.txt, .well-known routes and feeds are files, not pages.
+		// A plain WP_Query does not know their query vars and would read them as the blog (#390).
+		$file = self::served_file( $vars );
+		if ( null !== $file ) {
+			return new \WP_Error(
+				'not_a_page',
+				sprintf( 'This URL is served as a file (%s), not a page: it has no robots meta, canonical or sitemap entry.', $file )
+			);
+		}
+
 		// Route as a logged-out visitor: no drafts or private posts.
 		$user_id = get_current_user_id();
 		wp_set_current_user( 0 );
@@ -176,6 +189,39 @@ class Url_Seo_State {
 			return [ 'type' => 'singular', 'post_id' => (int) $q->post->ID, 'query' => $q, 'request_uri' => $request_uri ];
 		}
 		return [ 'type' => 'none', 'query' => $q, 'request_uri' => $request_uri ];
+	}
+
+	/**
+	 * The kind of file a request's query vars serve, or null when they route to a page.
+	 *
+	 * @param array $vars Query vars from query_vars_for_request().
+	 * @return string|null
+	 */
+	private static function served_file( array $vars ): ?string {
+		$files = [
+			'se_sitemap'            => 'XML sitemap',
+			'sitemap'               => 'XML sitemap',
+			'sitemap-stylesheet'    => 'sitemap stylesheet',
+			'robots'                => 'robots.txt',
+			'favicon'               => 'favicon',
+			'feed'                  => 'feed',
+			Virtual_Files::LLMS_QV  => 'llms.txt',
+			'scos_well_known'       => '.well-known file',
+		];
+
+		/**
+		 * Query vars that mean a URL is served as a file, not a page.
+		 *
+		 * @param array<string,string> $files Query var => label used in the error message.
+		 */
+		$files = (array) apply_filters( 'scos_url_seo_state_file_query_vars', $files );
+
+		foreach ( $files as $var => $label ) {
+			if ( isset( $vars[ $var ] ) && '' !== (string) ( is_array( $vars[ $var ] ) ? '1' : $vars[ $var ] ) ) {
+				return (string) $label;
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -1158,19 +1204,31 @@ class Url_Seo_State {
 	 * @return array
 	 */
 	public static function report( array $ctx, string $url, array $settings ): array {
-		$path      = (string) wp_parse_url( $url, PHP_URL_PATH );
+		// A path-only input is read against the site's home, as context_for_url() does.
+		$asked     = ( '' !== $url && '/' === $url[0] && ( ! isset( $url[1] ) || '/' !== $url[1] ) ) ? home_url( $url ) : $url;
+		$path      = (string) wp_parse_url( $asked, PHP_URL_PATH );
 		$robots    = self::robots( $ctx );
 		$canonical = self::canonical( $ctx );
 		$xml       = self::in_xml_sitemap( $ctx, $settings );
 		$html      = self::in_html_sitemap( $ctx, $settings );
 		$redirect  = self::redirects( $ctx, '' !== $path ? $path : '/' );
 
-		// A redirect matched on the query string (?bw_reviews=…) is for a URL no sitemap
-		// lists: the page it routes to is not what this URL serves.
+		// A URL that redirects and is not the one the sitemaps list is itself in neither
+		// sitemap: the page it routes to is not what this URL serves. That is a redirect
+		// matched on the query string (?bw_reviews=…), or a post's old path that still
+		// routes to it (/old-slug/ → /blog/old-slug/) (#389). Archives keep the
+		// query-string rule only: a paged archive URL reports its first page's listing.
 		$self = 'singular' === $ctx['type'] ? (string) get_permalink( (int) $ctx['post_id'] )
 			: ( 'archive' === $ctx['type'] ? self::archive_base_url( $ctx['slug'], $ctx['query'] ) : '' );
-		if ( null !== $redirect && '' !== $self && false !== strpos( $url, '?' )
-			&& rtrim( $url, '/' ) !== rtrim( $self, '/' ) ) {
+		$not_listed = false;
+		if ( null !== $redirect && '' !== $self ) {
+			if ( false !== strpos( $asked, '?' ) ) {
+				$not_listed = rtrim( $asked, '/' ) !== rtrim( $self, '/' );
+			} elseif ( 'singular' === $ctx['type'] ) {
+				$not_listed = rtrim( $path, '/' ) !== rtrim( (string) wp_parse_url( $self, PHP_URL_PATH ), '/' );
+			}
+		}
+		if ( $not_listed ) {
 			$xml  = [ 'included' => false, 'reason' => 'url_not_listed' ];
 			$html = [ 'included' => false, 'reason' => 'url_not_listed' ];
 		}

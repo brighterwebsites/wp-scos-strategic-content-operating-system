@@ -2,8 +2,10 @@
 /**
  * Agentic — Agent Skills Discovery (Cloudflare RFC v0.2.0)
  *
- * v1.8 | 2026-12-17
+ * v1.9 | 2026-12-19
  *
+ * v1.9 | 2026-12-19 — content-api skill no longer says no write operations exist on a site where
+ *                     agents can send an enquiry (#373).
  * v1.8 | 2026-12-17 — content-api skill: `topic` filter and `content_topics` in /site-info.
  * v1.7 | 2026-12-10 — content-api and markdown-negotiation skills: /content/{slug} carries builder pages' text; content_available: false marks a failed read.
  * v1.3 | 2026-10-25 — enquiry-handoff skill: send it, confirmed by email, when that's on (#225).
@@ -215,6 +217,9 @@ class Agent_Skills {
 		$base      = rest_url( Content_API::NAMESPACE );
 		$spec      = OpenAPI_Spec::get_spec_url();
 		$site_name = get_bloginfo( 'name' );
+		$writes    = Enquiry_Form::is_enabled() && Enquiry_Send::is_enabled()
+			? 'These content routes are read-only. The one operation that sends anything is `POST /enquiry/send`: see the enquiry-handoff skill.'
+			: 'No write operations exist.';
 
 		return <<<MD
 ---
@@ -224,7 +229,7 @@ description: Query this site's published content programmatically via its REST A
 
 # Querying {$site_name} content
 
-Read-only REST API. No authentication. No write operations exist.
+Read-only REST API. No authentication. {$writes}
 
 Base URL: `{$base}`
 OpenAPI description: `{$spec}`

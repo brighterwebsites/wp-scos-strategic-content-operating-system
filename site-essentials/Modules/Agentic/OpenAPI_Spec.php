@@ -2,8 +2,10 @@
 /**
  * Agentic — OpenAPI 3.1 Description + Health Endpoint
  *
- * v1.1 | 2026-10-22
+ * v1.10 | 2026-12-19
  *
+ * v1.10 | 2026-12-19 — info.description matches the operations listed: it no longer says nothing sends
+ *                      on a site where POST /enquiry/send is on (#373).
  * v1.9 | 2026-12-17 — topic parameter on search and list; topics on results; content_topics in site-info.
  * v1.8 | 2026-12-03 — /search: best match first, limit parameter, snippet field (#335).
  * v1.7 | 2026-11-30 — type parameter (post type) on search, list and content; summaries carry type.
@@ -125,7 +127,7 @@ class OpenAPI_Spec {
 			'info'    => [
 				'title'       => $site_name . ' — SCOS Content API',
 				'version'     => Agentic_Module::get_version(),
-				'description' => 'Read-only access to published content, filterable by the SCOS content architecture fields (purpose and search intent). Intended for AI agents and automated consumers. No authentication required. Nothing here writes or sends anything: the enquiry link route only builds a URL for a person to open.',
+				'description' => self::info_description(),
 				'contact'     => [
 					'url' => home_url(),
 				],
@@ -358,6 +360,33 @@ class OpenAPI_Spec {
 				],
 			],
 		] + self::enquiry_send_path();
+	}
+
+	/**
+	 * The document's opening description.
+	 *
+	 * Agents read this before the paths, so it has to agree with them: the
+	 * enquiry routes are listed only when an enquiry form is set, and the send
+	 * route only when agent-sent enquiries are on.
+	 *
+	 * @return string
+	 */
+	private static function info_description(): string {
+		$content = 'Access to published content, filterable by the SCOS content architecture fields (purpose, search intent and topic). Intended for AI agents and automated consumers. No authentication required.';
+
+		if ( ! Enquiry_Form::is_enabled() ) {
+			return $content . ' Every operation is read-only: nothing here writes or sends anything.';
+		}
+
+		if ( ! Enquiry_Send::is_enabled() ) {
+			return $content . ' Every operation is read-only. Nothing here writes or sends anything: the enquiry link route only builds a URL for a person to open.';
+		}
+
+		$send = Enquiry_Send::delivers_first()
+			? 'It reaches the business at once, marked unconfirmed, and the person confirms it by email.'
+			: 'The person confirms it by email before it reaches the business.';
+
+		return $content . ' The content operations are read-only, and the enquiry link route only builds a URL for a person to open. One operation sends something: POST /enquiry/send sends an enquiry for the person. ' . $send;
 	}
 
 	/**

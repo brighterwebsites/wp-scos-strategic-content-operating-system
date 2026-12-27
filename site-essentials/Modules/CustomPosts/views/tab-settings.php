@@ -169,10 +169,10 @@ $modules = [
 								</p>
 								<label style="display:block;margin-bottom:10px;">
 									<input type="radio" name="cpt_options[post_link_mode]" value="category_prefix" <?php checked( $post_link_mode, 'category_prefix' ); ?> />
-									<?php esc_html_e( 'Use the first assigned category as the path segment before the post slug', 'site-essentials' ); ?>
+									<?php esc_html_e( 'Use the post\'s category as the path segment before the post slug', 'site-essentials' ); ?>
 								</label>
 								<p class="description" style="margin:4px 0 0 28px;">
-									<?php esc_html_e( 'Outbound links use the first assigned category (order on the post), or the default category when none is set. A rewrite rule is added per category slug so those URLs resolve; rules refresh when you save this page or when categories change. Pretty permalinks must stay enabled under Settings → Permalinks.', 'site-essentials' ); ?>
+									<?php esc_html_e( 'Example: a post in "News" → example.com/news/my-post/. A post in several categories uses the one with the lowest ID (the one created first), which is how WordPress picks for %category%; a post with none uses the default category. Any other address for the post redirects to this one. A category whose slug is already used by a custom post type or taxonomy is skipped, and its posts keep the Settings → Permalinks address. Rules refresh when you save this page or when categories change. Pretty permalinks must stay enabled under Settings → Permalinks.', 'site-essentials' ); ?>
 								</p>
 							</fieldset>
 						</td>

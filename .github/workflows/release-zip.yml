@@ -1,0 +1,58 @@
+# Builds the install zip for a release.
+#
+# Push a tag such as v1.10.0 and this attaches scos-mu-plugins-1.10.0.zip to the
+# GitHub release for that tag. The zip holds only what belongs in
+# wp-content/mu-plugins/, at the top level, so it can be unzipped straight there.
+name: Release zip
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches the plugin version
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          HEADER="$(grep -m1 -E '^[[:space:]]*\*[[:space:]]*Version:' site-essentials.php | sed -E 's/.*Version:[[:space:]]*//' | tr -d '[:space:]')"
+          if [ "$TAG" != "$HEADER" ]; then
+            echo "Tag v$TAG does not match the Version header ($HEADER) in site-essentials.php" >&2
+            exit 1
+          fi
+          echo "VERSION=$TAG" >> "$GITHUB_ENV"
+
+      - name: PHP lint
+        run: |
+          find brighter-core site-essentials brighter-core-loader.php site-essentials.php \
+            -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
+
+      - name: Build the zip
+        run: |
+          mkdir build
+          cp -r brighter-core site-essentials brighter-core-loader.php site-essentials.php build/
+          # The licence travels with the code. It sits inside the plugin folder so
+          # nothing but the plugin's own files land directly in mu-plugins/.
+          cp LICENSE build/site-essentials/LICENSE
+          cd build
+          zip -r -q "../scos-mu-plugins-${VERSION}.zip" .
+          cd ..
+          unzip -l "scos-mu-plugins-${VERSION}.zip" | tail -1
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ZIP="scos-mu-plugins-${VERSION}.zip"
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$ZIP" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$ZIP" --title "$GITHUB_REF_NAME" --generate-notes
+          fi

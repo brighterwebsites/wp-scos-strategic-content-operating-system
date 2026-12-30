@@ -47,6 +47,30 @@ If the site has no topics, omit the topic filter. Listing by classification can 
 
 See the [Brighter Websites agent guide](https://brighterwebsites.com.au/mcp/) for a working example. Tool selection and execution vary by client, mode and permissions. Preparing an enquiry link leaves submission to the customer.
 
+## Install
+
+SCOS is free to use under GPL-3.0.
+
+1. Download `scos-mu-plugins-<version>.zip` from the [Releases page](https://github.com/brighterwebsites/wp-scos-strategic-content-operating-system/releases). Use this zip, not the green Code button: it holds only the files a site needs.
+2. Unzip it into `wp-content/mu-plugins/`. Create the folder if the site has none.
+3. Check the result. These four items must sit directly in `mu-plugins/`, not inside another folder, or WordPress will not load them:
+
+```
+wp-content/mu-plugins/
+├── brighter-core/
+├── brighter-core-loader.php
+├── site-essentials/
+└── site-essentials.php
+```
+
+4. Open **Site Essentials › Modules** in the WordPress admin and switch on the modules you want.
+
+Both loaders are needed. Brighter Core still supplies functions that Site Essentials uses.
+
+**Updates are manual.** WordPress does not update must-use plugins and shows no update notice for them. To update, download the new zip and replace the four items above. Settings and content are stored in the database and are kept.
+
+The managed stack uses Breakdance and LiteSpeed. Some features depend on a particular builder, server, plugin or external account, so check a feature's requirements before relying on it on another stack.
+
 ## Repository map
 
 This repository contains two MU plugin loaders. Site Essentials is the home for new development. Brighter Core still supplies functions used by existing sites during migration.
@@ -59,9 +83,7 @@ This repository contains two MU plugin loaders. Site Essentials is the home for 
 | `site-essentials/assets/` | Design tokens and shared admin CSS and JS |
 | `brighter-core-loader.php` and `brighter-core/` | Existing schema graph output, shortcodes, monitoring and the legacy token API |
 | `design-set/` | Admin design system reference and snippets |
-| `scripts/` | Deploy script and test scripts |
-
-The managed stack uses Breakdance and LiteSpeed. Some features depend on a particular builder, server, plugin or external account. Check those dependencies before enabling a feature on another stack.
+| `scripts/tests/` | Test scripts and the fixtures they share |
 
 ## Modules
 

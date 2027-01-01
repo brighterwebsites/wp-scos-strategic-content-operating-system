@@ -16,7 +16,7 @@ The v3 draft is architecturally sound. Three things about it did not survive con
 
 | v3 said | Reality | v3.1 |
 |---|---|---|
-| `modules/tables/` at repo root | `scripts/deploy-mu-plugins.sh` sets `OWNED_DIRS=(brighter-core site-essentials)`. Anything outside those two directories and four named root files is **never copied to a client site**. A root-level `modules/` would sit in git and deploy nowhere. | `site-essentials/Modules/Tables/` (§3.1) |
+| `modules/tables/` at repo root | The deploy copies only `brighter-core/`, `site-essentials/` and their two loader files. Anything else is **never copied to a client site**. A root-level `modules/` would sit in git and deploy nowhere. | `site-essentials/Modules/Tables/` (§3.1) |
 | `class-bw-tables.php` | The PSR-4 autoloader in `site-essentials.php` maps `SiteEssentials\Modules\Tables\Tables_Module` → `site-essentials/Modules/Tables/Tables_Module.php`. A `class-` prefixed filename never autoloads, and CLAUDE.md §2 requires filename to match class name. | `Tables_Module.php` (§3.1) |
 | `apply_filters('scos_tables_enabled', false)` as the per-site gate | `Module_Loader` already does exactly this, better. `enabled_modules` defaults to `[]` — "Start with all modules disabled" (`Settings_Manager.php:177`) — and a disabled module's code is **never loaded at all**, not merely short-circuited. It also gets a visible on/off card in Site Essentials › Modules instead of requiring a PHP edit per site. | Module toggle is the gate. Filter dropped. (§3.2, §5.1) |
 

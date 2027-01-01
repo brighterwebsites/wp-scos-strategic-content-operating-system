@@ -148,27 +148,37 @@ Docs exist to serve current work. A doc that describes finished or abandoned wor
 |---|---|---|
 | Standing dev instructions | `CLAUDE.md` | Canonical, including key / prefix naming (Section 3) |
 | Backlog — open tasks, bugs, requirements | GitHub Issues on this repo | The **only** backlog |
-| Roadmap / module strategy | `docs/SCOS_module-development-plan.md` | Direction and sequencing, not a task list |
-| Build plans | `docs/plans/` | Temporary. One plan per feature |
+| Roadmap / module strategy | `docs-private/SCOS_module-development-plan.md` | Direction and sequencing, not a task list |
+| Build plans | `docs-private/plans/` | Temporary. One plan per feature |
 | Module spec | `site-essentials/Modules/[Module]/SPEC.md` | Only when the module has non-obvious contracts |
-| User-facing how-to | Public docs site (brighterwebsites.com.au/software/) | Not in the repo |
-| Retired docs | `docs/history/` (plans → `docs/history/plans/`) | Read-only. Never cite as current |
+| User-facing documentation | `docs/` | Public master copy. See Public documentation below |
+| Retired docs | `docs-private/history/` (plans → `docs-private/history/plans/`) | Read-only. Never cite as current |
 
 Do not create new markdown files in the repo root. `README.md` and `CLAUDE.md` are the only root docs.
 
-`docs/` is gitignored (local only). Anything that must survive a lost machine belongs in `CLAUDE.md`,
-a tracked `SPEC.md` or an issue.
+`docs/` is tracked and public. `docs-private/` is gitignored (local only): never move a file from it into
+`docs/`. Anything that must survive a lost machine belongs in `CLAUDE.md`, a tracked `SPEC.md` or an issue.
+
+**Public documentation (`docs/`):**
+- `docs/README.md` is the index and defines the page header. Every page has the full header.
+- When a PR changes a file, find the pages whose `source` covers it (search `docs/` for the path and its
+  parent folders). Update them in the same PR, or say in the PR why no change is needed.
+- If a page's meaning changed, set `status: draft`. Only Vanessa marks a page `reviewed`.
+- After checking a page against the code, update `checked_version`.
+- When a page describes a bug, log the issue and add its number to `known_issues`. The PR that fixes the
+  issue updates the page and removes the number.
+- No client names, server details, keys or private notes.
 
 **Before creating a doc:**
 - Could this be a section in an existing doc? Add it there.
 - Is it a task, bug or requirement? Open a GitHub issue, not a new file.
-- Is it a user how-to? It belongs on the public docs site.
-- Only a build plan or a module spec justifies a new file.
+- Is it a user how-to? It belongs in `docs/`.
+- Only a public documentation page, a build plan or a module spec justifies a new file.
 
 **Retiring a plan or requirements doc** — when the work it describes ships (PR merged):
 1. Verify against the code — never trust the doc's own checkboxes or todo statuses.
 2. Open a GitHub issue for anything still outstanding. Search open issues first to avoid duplicates.
-3. Move the doc to `docs/history/`.
+3. Move the doc to `docs-private/history/`.
 
 A doc is never "partially retired". Either it's live, or its remaining items become issues and the doc goes to history.
 If a change makes a live doc wrong, fix the doc in the same PR.

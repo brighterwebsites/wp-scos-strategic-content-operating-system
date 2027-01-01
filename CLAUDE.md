@@ -827,7 +827,7 @@ This codebase used to carry a hand-rolled provider client in Social Amplificatio
 ### Writing instructions — the *what*, separate from the *how*
 
 How a kind of content is written (meta keys, limits, rules per content type, vocabulary to avoid,
-brand voice) lives in one instructions class and is exposed as a `scos/get-*-instructions` tool
+voice rule) lives in one instructions class and is exposed as a `scos/get-*-instructions` tool
 ability, so every writer follows the same rules — the Suggest button, an MCP agent, a site plugin.
 
 | Instructions class | Covers | Ability | WP-CLI |
@@ -837,13 +837,17 @@ ability, so every writer follows the same rules — the Suggest button, an MCP a
 
 - A generation ability's `system-instruction.php` pulls its rules from the instructions class and
   adds only its own *how* — how many options, the output format. Never restate the rules there.
-- What all writing shares — the business (from `scos_biz_*`), brand voice, vocabulary to avoid,
+- What all writing shares — the business (from `scos_biz_*`), vocabulary to avoid,
   page purpose, intent goal, content type — comes from `Core\Writing_Context`. Add shared context
   there, not in one instructions class.
 - Site-specific rules and post-specific facts come in through the class's filter
   (`scos_seo_meta_instructions`, `scos_image_meta_instructions`), from the site's own plugin.
   Never put them in SCOS.
-- Brand voice is read from `wp-content/ai-knowledge/205-brand-voice.md`. A missing file is normal:
+- SEO meta does not send a brand voice file (image meta never did). Meta matches the voice of the page it
+  describes (person, tone, plain words) through one rule in `general_rules()`, so there is no second
+  copy of the voice to keep in sync and no note when a site has no file.
+- `Writing_Context::voice()` still reads `wp-content/ai-knowledge/205-brand-voice.md` for future
+  long-form writing, where there is no existing page to match. A missing file is normal there:
   write without it and say so in the result's `notes`.
 
 ### Unattended contexts (cron, publish hooks, WP-CLI)

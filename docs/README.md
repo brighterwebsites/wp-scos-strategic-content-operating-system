@@ -1,0 +1,34 @@
+# SCOS documentation
+
+This folder is the master copy of the SCOS documentation. All pages are drafts until Vanessa reviews them. More pages are planned.
+
+## Start
+
+- [What is SCOS?](start/what-is-scos.md)
+- [How SCOS works](start/how-scos-works.md)
+- [What’s enabled on this site?](start/modules.md)
+- [Choosing your modules](start/choosing-modules.md)
+
+## Set up and remove
+
+- [Installation and initial configuration](setup/loaders.md)
+- [Using SCOS on an existing website](setup/existing-websites.md)
+- [Disabling a module or removing SCOS](setup/removal.md)
+
+## AI agents
+
+- [Customer-facing AI agent tools](agents/search.md)
+
+## Page header
+
+Every page starts with this header.
+
+| Field | What it holds |
+|---|---|
+| `title` | The page title. Matches the first heading. |
+| `slug` | The file path inside `docs/`, without `.md`. |
+| `module` | The SCOS module or modules the page covers. |
+| `source` | The code the page describes. A path ending in `/` covers the whole folder. |
+| `status` | `draft` or `reviewed`. Only Vanessa marks a page `reviewed`. |
+| `checked_version` | The Site Essentials version and commit the page was last checked against. |
+| `known_issues` | Open GitHub issues whose fix will change the page. |

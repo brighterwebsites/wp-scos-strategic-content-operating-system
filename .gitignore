@@ -4,15 +4,23 @@
 # DOCUMENTATION
 # ============================================
 # Markdown is local-only unless listed here. Tracked docs: the two root files,
-# module specs and the design system reference.
+# the public documentation in docs/, module specs and the design system reference.
 
 *.md
 !README.md
 !/CLAUDE.md
+!/docs/**/*.md
 !site-essentials/Modules/**/SPEC.md
 
-# Local working docs: plans, roadmap, history
-/docs/
+# Local working docs: plans, roadmap, history. Never commit these.
+/docs-private/
+# Their old home. Keeps a stray copy out of the public docs folder.
+/docs/history/
+/docs/plans/
+/docs/Examples_templates/
+/docs/GUIDES_human_helpers/
+/docs/SCOS_module-development-plan.md
+/docs/work-log.md
 
 # Design system reference. README.md and snippets.html are tracked;
 # anything new here needs `git add -f`.

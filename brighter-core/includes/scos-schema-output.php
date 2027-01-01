@@ -23,6 +23,7 @@
  *                      CollectionPage and about-brand AboutPage, unless custom schema has that type.
  * v1.12 | 2026-12-16 — Module tokens (bw_schema_resolve_variable filter) resolve in site-only
  *                      blocks too, so %%_scos_aggregate_rating_json%% works in Local Business.
+ * v1.13 | 2027-01-01 — Remove the commented-out LocalBusiness block. No output change.
  *
  * Outputs consolidated @graph schema for all page types.
  * Uses template_redirect to ensure WordPress conditionals work.
@@ -636,77 +637,6 @@ function bw_render_schema_graph() {
             $graph[] = $decoded;
         }
     }
-    
-    /* TEMPORARILY COMMENTED OUT - Using admin options instead
-    $graph[] = [
-        "@type" => "LocalBusiness",
-        "@id" => home_url('/#organization'),
-        "name" => "Brighter Websites",
-        "legalName" => "Vanessa Wood Trading As Brighter Websites",
-        "description" => "Ballarat-based web design and SEO specialist serving regional Australian service businesses. We build AI-ready, conversion-optimized websites that generate measurable ROI for trades, professional services, and consultants.",
-        "url" => home_url('/'),
-        "telephone" => "+61412401933",
-        "email" => "support@brighterwebsites.com.au",
-        "priceRange" => "$$$",
-        "address" => [
-            "@type" => "PostalAddress",
-            "streetAddress" => "14 Messenger Pde Lucas",
-            "addressLocality" => "Ballarat",
-            "addressRegion" => "VIC",
-            "postalCode" => "3350",
-            "addressCountry" => "AU"
-        ],
-        "geo" => [
-            "@type" => "GeoCoordinates",
-            "latitude" => "-37.5662",
-            "longitude" => "143.8496"
-        ],
-        "areaServed" => [
-            ["@type" => "City", "name" => "Ballarat", "sameAs" => "https://www.wikidata.org/wiki/Q17856"],
-            ["@type" => "State", "name" => "Victoria", "sameAs" => "https://www.wikidata.org/wiki/Q36687"],
-            ["@type" => "Country", "name" => "Australia", "sameAs" => "https://www.wikidata.org/wiki/Q408"]
-        ],
-        "openingHoursSpecification" => [
-            [
-                "@type" => "OpeningHoursSpecification",
-                "dayOfWeek" => ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
-                "opens" => "09:00",
-                "closes" => "17:00"
-            ]
-        ],
-        "identifier" => [
-            ["@type" => "PropertyValue", "name" => "ABN", "value" => "85 329 119 455"]
-        ],
-        "sameAs" => [
-            "https://www.facebook.com/BrighterWeb",
-            "https://www.linkedin.com/company/brighterwebsites",
-            "https://www.instagram.com/brighterwebsites",
-            "https://www.youtube.com/@brighterwebsites",
-            "https://www.linkedin.com/in/vanessarosewood/"
-        ],
-        "logo" => [
-            "@type" => "ImageObject",
-            "url" => home_url('/wp-content/uploads/2024/01/brighter-websites-logo.png'),
-            "width" => 1200,
-            "height" => 1200
-        ],
-        "founder" => [
-            "@type" => "Person",
-            "@id" => home_url('/#vanessa-wood'),
-            "name" => "Vanessa Wood",
-            "url" => home_url('/author/vanessa-wood/'),
-            "sameAs" => [
-                "https://www.facebook.com/vanessarosewoodau",
-                "https://www.linkedin.com/in/vanessarosewood/"
-            ]
-        ],
-        "foundingDate" => "2016",
-        "foundingLocation" => [
-            "@type" => "Place",
-            "name" => "Ballarat, VIC, Australia"
-        ]
-    ];
-    */
     
     // ============================================
     // DYNAMIC BLOCKS

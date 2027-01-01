@@ -386,6 +386,7 @@ class Agent_Guide {
 			return (bool) get_posts( [
 				'post_type'      => Content_API::post_types(),
 				'post_status'    => 'publish',
+				'has_password'   => false,
 				'posts_per_page' => 1,
 				'fields'         => 'ids',
 				'no_found_rows'  => true,
@@ -515,6 +516,7 @@ class Agent_Guide {
 				$ids = get_posts( [
 					'post_type'      => Content_API::post_types(),
 					'post_status'    => 'publish',
+					'has_password'   => false,
 					'posts_per_page' => 1,
 					'fields'         => 'ids',
 					'no_found_rows'  => true,
@@ -536,6 +538,7 @@ class Agent_Guide {
 			$posts = get_posts( [
 				'post_type'      => Content_API::post_types(),
 				'post_status'    => 'publish',
+				'has_password'   => false,
 				'posts_per_page' => 3,
 				'no_found_rows'  => true,
 				'meta_query'     => [ [ 'key' => 'scos_ca_purpose', 'value' => self::stored_values( 'purpose', 'service' ), 'compare' => 'IN' ] ],
@@ -561,6 +564,7 @@ class Agent_Guide {
 			$posts   = get_posts( [
 				'post_type'      => 'page',
 				'post_status'    => 'publish',
+				'has_password'   => false,
 				'posts_per_page' => 2,
 				'no_found_rows'  => true,
 				'post__not_in'   => $exclude,

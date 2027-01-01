@@ -2,8 +2,10 @@
 /**
  * Agentic — Content REST API
  *
- * v1.7 | 2026-12-17
+ * v1.8 | 2027-01-01
  *
+ * v1.8 | 2027-01-01 — Password-protected posts are not part of agent content: /search, /list
+ *                      and /content/{slug} leave them out.
  * v1.7 | 2026-12-17 — Topics (Content_Topics): results and /content/{slug}
  *                      carry `topics`, /search and /list take a `topic`
  *                      filter, and site-info lists the topics that have
@@ -200,6 +202,7 @@ class Content_API {
 		$args = [
 			'post_type'      => $types,
 			'post_status'    => 'publish',
+			'has_password'   => false,
 			'posts_per_page' => 100,
 			'no_found_rows'  => true,
 			'orderby'        => 'date',
@@ -244,6 +247,7 @@ class Content_API {
 		$posts = get_posts( [
 			'post_type'      => $types,
 			'post_status'    => 'publish',
+			'has_password'   => false,
 			'name'           => $slug,
 			'posts_per_page' => 1,
 			'no_found_rows'  => true,

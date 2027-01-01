@@ -4,6 +4,7 @@
  *
  * v1.0 | 2026-12-17
  * v1.1 | 2026-12-27 — Counts leave out posts that are noindex by their post type's default (#384).
+ * v1.2 | 2027-01-01 — Counts leave out password-protected posts.
  *
  * The site's topics (Content Architecture's scos_topic taxonomy) as agents see
  * them: on each search, list and content result, as a `topic` filter on search
@@ -172,6 +173,7 @@ class Content_Topics {
 		$ids = get_posts( [
 			'post_type'              => $types,
 			'post_status'            => 'publish',
+			'has_password'           => false,
 			'posts_per_page'         => -1,
 			'fields'                 => 'ids',
 			'no_found_rows'          => true,

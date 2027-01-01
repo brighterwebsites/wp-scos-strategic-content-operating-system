@@ -16,6 +16,7 @@
  * @since      1.0.0
  * v1.2 | 2026-08-03 — WooCommerce schema tokens (price, sku, category, availability, currency, offers)
  * v1.3 | 2026-10-03 — Merchant tab: return policy + shipping details on WooCommerce offers
+ * v1.4 | 2027-01-01 — Related service token: a project prints its service page's own Product or Service
  */
 
 namespace SiteEssentials\Modules\SiteSchema;
@@ -49,7 +50,7 @@ class SiteSchema_Module implements Module_Interface {
 	}
 
 	public static function get_version() {
-		return '1.3.0';
+		return '1.4.0';
 	}
 
 	public function init() {
@@ -71,6 +72,8 @@ class SiteSchema_Module implements Module_Interface {
 		require_once __DIR__ . '/Merchant_Schema.php';
 		require_once __DIR__ . '/Woo_Schema_Tokens.php';
 		Woo_Schema_Tokens::register();
+		require_once __DIR__ . '/Related_Service_Token.php';
+		Related_Service_Token::register();
 
 		add_action( 'admin_init', [ __CLASS__, 'run_migration' ], 5 );
 		add_action( 'admin_init', [ __CLASS__, 'register_settings' ] );

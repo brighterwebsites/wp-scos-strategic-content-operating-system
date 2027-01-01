@@ -4,6 +4,7 @@
  *
  * v1.5 | 2026-10-03 — Merchant tab (return policy, shipping)
  * v1.6 | 2026-11-30 — Purpose help text uses the v2 names (#170).
+ * v1.7 | 2027-01-01 — List the related service token.
  *
  * Tabbed panel: Local Business | Success Stories | Product | Service | Merchant
  * SCOS design system: scos__header, scos__tabs, scos-card, scos-form.
@@ -419,6 +420,7 @@ $current_guide = isset( $guide_urls[ $current_tab ] ) ? $guide_urls[ $current_ta
 			<li><code>%%_woo_offers_json%%</code> &mdash; <?php esc_html_e( 'Full Offer object (price, currency, availability, url, sku, sale dates, plus shipping and return policy from the Merchant tab)', 'site-essentials' ); ?></li>
 			<li><code>%%_scos_review_cards_json%%</code> &mdash; <?php esc_html_e( 'Array of Review objects from ScosReviewCard elements on the page or its Breakdance template (specific, loop and connected modes)', 'site-essentials' ); ?></li>
 			<li><code>%%_scos_aggregate_rating_json%%</code> &mdash; <?php esc_html_e( 'AggregateRating object — count and average across all published reviews', 'site-essentials' ); ?></li>
+			<li><code>%%_scos_related_service_json%%</code> &mdash; <?php esc_html_e( 'The Product or Service that the page picked in the Related Service field prints for itself, with this post\'s own reviews — use as "about" in Success Stories', 'site-essentials' ); ?></li>
 		</ul>
 		<p class="description" style="margin-top:var(--scos-s-2)"><?php esc_html_e( 'Multiple blocks: use a single array [ { … }, { … } ].', 'site-essentials' ); ?></p>
 	</div>

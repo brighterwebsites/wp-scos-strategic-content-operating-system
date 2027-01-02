@@ -14,6 +14,11 @@ This folder is the master copy of the SCOS documentation. All pages are drafts u
 - [Installation and initial configuration](setup/loaders.md)
 - [Using SCOS on an existing website](setup/existing-websites.md)
 - [Disabling a module or removing SCOS](setup/removal.md)
+- [Check the preview when someone shares a page](setup/social-previews.md)
+- [Check the structured data on a service page](setup/structured-data.md)
+- [Check where people land after login](setup/login-and-admin-bar.md)
+- [Check image sizes before uploading photos](setup/image-resizing.md)
+- [Choose which automatic update emails to receive](setup/update-emails.md)
 
 ## AI agents
 

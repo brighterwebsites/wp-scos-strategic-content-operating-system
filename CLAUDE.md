@@ -445,6 +445,8 @@ to Social Amplification, which is what makes bulk operations, DB cleanup and WP-
 
 - Ability slugs use a forward slash after `scos` — the namespace separator
 - Category slugs use dashes only — a forward slash in a category slug makes registration fail
+- An ability that can run code, change files, plugins or users, or overwrite site-wide data goes in
+  `Ability_Policy::DEFAULT_PATTERNS` (`Core/Ability_Policy.php`), so only `SCOS_DEV_USERS` can run it
 - **Ability names are permanent API contracts** — never rename after first deployment on any site (breaks REST, WP-CLI and MCP consumers)
 - Register abilities on `wp_abilities_api_init`, categories on `wp_abilities_api_categories_init`
 - Guard on the **core** Abilities API only — never on an AI plugin class, or the ability will not

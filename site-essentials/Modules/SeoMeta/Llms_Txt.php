@@ -174,6 +174,7 @@ class Llms_Txt {
 		$posts = get_posts( [
 			'post_type'      => 'post',
 			'post_status'    => 'publish',
+			'has_password'   => false,
 			'posts_per_page' => self::RECENT_POSTS,
 			'no_found_rows'  => true,
 		] );

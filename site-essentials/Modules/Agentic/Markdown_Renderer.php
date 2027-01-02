@@ -2,8 +2,9 @@
 /**
  * Markdown Renderer
  *
- * v1.6 | 2026-12-27
+ * v1.7 | 2027-01-01
  *
+ * v1.7 | 2027-01-01 — A password-protected post has no Markdown version until it is unlocked.
  * v1.6 | 2026-12-27 — Front matter carries the page's TLDR (#381).
  * v1.5 | 2026-12-03 — Front matter carries an agent: block pointing at
  *                     /.well-known/search when Search for Agents is on (#335).
@@ -109,6 +110,11 @@ class Markdown_Renderer {
 		// A post type without single URLs has no page to mirror; Single_Url_Guard redirects it.
 		$guard = '\SiteEssentials\Modules\CustomPosts\Single_Url_Guard';
 		if ( is_singular() && class_exists( $guard ) && $guard::is_blocked( (string) get_post_type( get_queried_object_id() ) ) ) {
+			return;
+		}
+
+		// Locked: let the normal page show its password form.
+		if ( is_singular() && post_password_required( get_queried_object_id() ) ) {
 			return;
 		}
 

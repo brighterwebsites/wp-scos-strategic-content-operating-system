@@ -6,6 +6,7 @@
  * v1.1 | 2026-12-10 — Body text is read through Page_Markdown.
  * v1.2 | 2026-12-17 — Results carry their topics; optional `topic` filter (Content_Topics).
  * v1.3 | 2026-12-27 — is_noindex() is public and follows the post type's default robots too (#384).
+ * v1.4 | 2027-01-01 — Password-protected posts are left out.
  *
  * The one site search agents use. Called by GET /wp-json/scos/v1/search
  * (and so the MCP and WebMCP search_content tool, which call that route)
@@ -104,6 +105,7 @@ class Content_Search {
 			[
 				'post_type'           => $types,
 				'post_status'         => 'publish',
+				'has_password'        => false,
 				'no_found_rows'       => true,
 				'ignore_sticky_posts' => true,
 			],
@@ -144,6 +146,7 @@ class Content_Search {
 		$posts = get_posts( [
 			'post_type'           => $types,
 			'post_status'         => 'publish',
+			'has_password'        => false,
 			'post__in'            => $ids,
 			'posts_per_page'      => count( $ids ),
 			'no_found_rows'       => true,

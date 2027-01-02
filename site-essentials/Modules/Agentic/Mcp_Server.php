@@ -15,6 +15,8 @@
  *                      read by Ard_Catalog (catalog_tools()).
  * v1.5 | 2026-12-10 — get_content: a page whose text couldn't be read is an
  *                      error result, not an empty success.
+ * v1.6 | 2027-01-02 — A request on a protocol version we don't support gets a
+ *                      400, so newer clients fall back to initialize (#417).
  *
  * WHAT THIS IS FOR
  * ----------------
@@ -28,7 +30,9 @@
  *
  * No stream: every response is plain JSON, which the Streamable HTTP
  * transport allows. initialize returns an Mcp-Session-Id, used only to group
- * calls in the log: an unknown or missing one is never refused. Methods: initialize, ping,
+ * calls in the log: an unknown or missing one is never refused. An
+ * MCP-Protocol-Version we don't support is refused with 400, except on
+ * initialize, which negotiates the version. Methods: initialize, ping,
  * tools/list, tools/call, resources/list, prompts/list; notifications get 202.
  *
  * TOOLS
@@ -156,6 +160,16 @@ class Mcp_Server {
 		$replies  = [];
 		$session  = Agent_Call_Log::open_session( (string) $request->get_header( 'mcp-session-id' ), $messages );
 
+		$refusal = self::version_refusal( (string) $request->get_header( 'mcp-protocol-version' ), $messages );
+		if ( null !== $refusal ) {
+			foreach ( $messages as $message ) {
+				if ( is_array( $message ) && isset( $message['method'], $message['id'] ) ) {
+					Agent_Call_Log::record( $message, $refusal ); // Shows which clients try a newer version.
+				}
+			}
+			return self::json( $refusal, 400 );
+		}
+
 		foreach ( $messages as $message ) {
 			$reply = self::dispatch( $message );
 			if ( is_array( $message ) && isset( $message['method'] ) ) {
@@ -175,6 +189,31 @@ class Mcp_Server {
 			$response->header( 'Mcp-Session-Id', $session['id'] );
 		}
 		return $response;
+	}
+
+	/**
+	 * The error for a request on a protocol version we don't support, or null.
+	 *
+	 * A newer client falls back to initialize on a 400 whose body isn't one of
+	 * its own protocol's errors, so this stays a plain INVALID_REQUEST: don't
+	 * change it to UnsupportedProtocolVersionError until we support a version
+	 * that has it. No header means an older client, which is accepted.
+	 *
+	 * @param string $version  The MCP-Protocol-Version header, or ''.
+	 * @param array  $messages Decoded JSON-RPC messages.
+	 * @return array|null
+	 */
+	private static function version_refusal( string $version, array $messages ): ?array {
+		$version = trim( $version );
+		if ( '' === $version || in_array( $version, self::VERSIONS, true ) ) {
+			return null;
+		}
+		foreach ( $messages as $message ) {
+			if ( is_array( $message ) && 'initialize' === ( $message['method'] ?? '' ) ) {
+				return null; // initialize() negotiates the version.
+			}
+		}
+		return self::error( null, self::INVALID_REQUEST, 'This MCP-Protocol-Version is not supported. Start with initialize. Supported: ' . implode( ', ', self::VERSIONS ) . '.' );
 	}
 
 	/**

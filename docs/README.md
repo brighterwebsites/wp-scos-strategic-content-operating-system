@@ -20,6 +20,16 @@ This folder is the master copy of the SCOS documentation. All pages are drafts u
 - [Check image sizes before uploading photos](setup/image-resizing.md)
 - [Choose which automatic update emails to receive](setup/update-emails.md)
 
+## Content Architecture
+
+- [Organise a service page and its supporting content](content/overview.md)
+- [Assign a purpose to a page](content/purpose.md)
+- [Choose primary and supporting topics](content/topics.md)
+- [Set a service pathway for a guide](content/service-pathway.md)
+- [Connect a customer review to a project](content/project-reviews.md)
+- [Check the content SCOS analysed](content/analysis.md)
+- [Export and check the content inventory](content/inventory.md)
+
 ## AI agents
 
 - [Customer-facing AI agent tools](agents/search.md)

@@ -5,6 +5,13 @@
  * Options live in the CPT module (`site_essentials_cpt`); UI is on
  * Site Essentials → Custom Posts (no separate module card).
  *
+ * v1.1 | 2026-12-27 — First-category mode (#120): the category is chosen the way
+ *                      core's %category% does it (lowest ID, `post_link_category`
+ *                      filter), not by a term order that is never stored; the
+ *                      editor slug field keeps its placeholder; other addresses
+ *                      of a post redirect to its link; a page under a slug that
+ *                      is also a category still opens; a category that cannot
+ *                      carry a rule no longer gives a dead link.
  * v1.0 | 2026-11-30 — Breadcrumbs: skip a prefix/category crumb whose URL is
  *                      already in the trail (custom_prefix "blog" + a posts page
  *                      at /blog/ gave Home › Blog › Blog › Post).
@@ -38,6 +45,15 @@ class General_Post_Permalink_Settings {
 	 */
 	private static $post_link_depth = 0;
 
+	/** Part of the stored hash: bump when the rule pattern changes, so sites flush once. */
+	private const RULE_VERSION = '2';
+
+	/** Second path segments that belong to the category archive, not to a post. */
+	private const ARCHIVE_SEGMENTS = 'feed|rdf|rss|rss2|atom|embed';
+
+	/** @var array<string,bool>|null Category slugs that have a rewrite rule (filled after init). */
+	private static $routable_slugs = null;
+
 	/**
 	 * @param array $opts Parsed `cpt` module settings.
 	 */
@@ -58,6 +74,8 @@ class General_Post_Permalink_Settings {
 			add_filter( 'post_link', [ self::class, 'post_link_first_category_prefix' ], 20, 3 );
 			add_action( 'init', [ self::class, 'register_category_prefix_rewrite_rules' ], 11 );
 			add_action( 'init', [ self::class, 'maybe_sync_category_prefix_flush' ], 20 );
+			add_filter( 'request', [ self::class, 'prefer_page_over_missing_post' ] );
+			add_action( 'template_redirect', [ self::class, 'redirect_to_post_link' ] );
 			add_action( 'created_term', [ self::class, 'on_category_term_saved' ], 10, 3 );
 			add_action( 'edited_term', [ self::class, 'on_category_term_saved' ], 10, 3 );
 			add_action( 'delete_term', [ self::class, 'on_category_term_deleted' ], 10, 4 );
@@ -140,17 +158,119 @@ class General_Post_Permalink_Settings {
 		if ( 'category_prefix' !== self::$post_link_mode ) {
 			return;
 		}
-		$slugs = self::get_all_category_slugs();
-		foreach ( $slugs as $slug ) {
-			if ( $slug === '' || self::is_reserved_url_segment( $slug ) || self::is_protected_root_segment( $slug ) ) {
-				continue;
-			}
+		foreach ( array_keys( self::routable_category_slugs() ) as $slug ) {
+			// The lookahead leaves /{cat}/feed/ and /{cat}/embed/ to the category archive.
 			add_rewrite_rule(
-				'^' . preg_quote( $slug, '/' ) . '/([^/]+)/?$',
+				'^' . preg_quote( $slug, '/' ) . '/(?!(?:' . self::ARCHIVE_SEGMENTS . ')/?$)([^/]+)/?$',
 				'index.php?post_type=post&name=$matches[1]',
 				'top'
 			);
 		}
+	}
+
+	/**
+	 * Category slugs that get a /{slug}/{post-name}/ rule. A slug WordPress or a
+	 * CPT already owns is left out, and so are its posts' links.
+	 *
+	 * @return array<string,bool>
+	 */
+	private static function routable_category_slugs(): array {
+		if ( null !== self::$routable_slugs ) {
+			return self::$routable_slugs;
+		}
+		$out = [];
+		foreach ( self::get_all_category_slugs() as $slug ) {
+			if ( $slug === '' || self::is_reserved_url_segment( $slug ) || self::is_protected_root_segment( $slug ) ) {
+				continue;
+			}
+			$out[ $slug ] = true;
+		}
+		// CPTs and taxonomies register on init, so an earlier answer is not kept.
+		if ( did_action( 'init' ) && ! doing_action( 'init' ) ) {
+			self::$routable_slugs = $out;
+		}
+		return $out;
+	}
+
+	/**
+	 * Hash of the category slugs and the rule pattern: a change to either flushes.
+	 *
+	 * @return string
+	 */
+	private static function category_rules_hash(): string {
+		$slugs = self::get_all_category_slugs();
+		sort( $slugs );
+		return md5( self::RULE_VERSION . wp_json_encode( $slugs ) );
+	}
+
+	/**
+	 * /{cat}/{name}/ where no post has that name but a page lives at that path:
+	 * a category that shares its slug with a parent page must not hide the child pages.
+	 *
+	 * @param array<string,mixed> $vars Parsed query vars.
+	 * @return array<string,mixed>
+	 */
+	public static function prefer_page_over_missing_post( $vars ) {
+		global $wp;
+		if ( ! is_array( $vars ) || empty( $vars['name'] ) || 'post' !== ( $vars['post_type'] ?? '' ) ) {
+			return $vars;
+		}
+		if ( ! $wp instanceof \WP || 0 !== strpos( (string) $wp->matched_query, 'post_type=post&name=' ) ) {
+			return $vars;
+		}
+		if ( get_page_by_path( (string) $vars['name'], OBJECT, 'post' ) ) {
+			return $vars;
+		}
+		$path = trim( (string) $wp->request, '/' );
+		if ( '' === $path || ! get_page_by_path( $path ) ) {
+			return $vars;
+		}
+		unset( $vars['post_type'], $vars['name'] );
+		$vars['pagename'] = $path;
+		return $vars;
+	}
+
+	/**
+	 * A post answers at its old address and under every category slug. Send those
+	 * to the one address its links use.
+	 *
+	 * @return void
+	 */
+	public static function redirect_to_post_link(): void {
+		if ( ! is_singular( 'post' ) || is_preview() || is_feed() || is_embed() || is_trackback() ) {
+			return;
+		}
+		if ( get_query_var( 'page' ) || get_query_var( 'cpage' ) ) {
+			return;
+		}
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( (string) $_SERVER['REQUEST_METHOD'] ) : 'GET';
+		if ( ! in_array( $method, [ 'GET', 'HEAD' ], true ) ) {
+			return;
+		}
+		$post = get_queried_object();
+		if ( ! $post instanceof \WP_Post || 'publish' !== $post->post_status ) {
+			return;
+		}
+		$target = get_permalink( $post );
+		$uri    = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
+		$have   = (string) wp_parse_url( $uri, PHP_URL_PATH );
+		$want   = (string) wp_parse_url( (string) $target, PHP_URL_PATH );
+		if ( '' === $have || '' === $want ) {
+			return;
+		}
+		// Decoded and lower-cased so a differently encoded slug cannot loop.
+		$key = static function ( string $path ): string {
+			return strtolower( untrailingslashit( rawurldecode( $path ) ) );
+		};
+		if ( $key( $have ) === $key( $want ) ) {
+			return;
+		}
+		$query = (string) wp_parse_url( $uri, PHP_URL_QUERY );
+		if ( '' !== $query ) {
+			$target .= ( false === strpos( $target, '?' ) ? '?' : '&' ) . $query;
+		}
+		wp_safe_redirect( $target, 301, 'SCOS' );
+		exit;
 	}
 
 	/**
@@ -162,9 +282,7 @@ class General_Post_Permalink_Settings {
 		if ( 'category_prefix' !== self::$post_link_mode ) {
 			return;
 		}
-		$slugs = self::get_all_category_slugs();
-		sort( $slugs );
-		$hash = md5( wp_json_encode( $slugs ) );
+		$hash   = self::category_rules_hash();
 		$stored = (string) get_option( self::OPTION_CAT_PREFIX_HASH, '' );
 		if ( $hash === $stored ) {
 			return;
@@ -209,9 +327,8 @@ class General_Post_Permalink_Settings {
 	 * @return void
 	 */
 	private static function rewrite_flush_after_category_slugs_changed(): void {
-		$slugs = self::get_all_category_slugs();
-		sort( $slugs );
-		update_option( self::OPTION_CAT_PREFIX_HASH, md5( wp_json_encode( $slugs ) ), false );
+		self::$routable_slugs = null;
+		update_option( self::OPTION_CAT_PREFIX_HASH, self::category_rules_hash(), false );
 		flush_rewrite_rules( false );
 	}
 
@@ -327,7 +444,6 @@ class General_Post_Permalink_Settings {
 	 * @return string
 	 */
 	public static function post_link_custom_prefix( $permalink, $post, $leavename ) {
-		unset( $leavename );
 		if ( ! $post instanceof \WP_Post || 'post' !== $post->post_type || self::$custom_prefix === '' ) {
 			return $permalink;
 		}
@@ -335,12 +451,13 @@ class General_Post_Permalink_Settings {
 			return $permalink;
 		}
 
-		return home_url( user_trailingslashit( self::$custom_prefix . '/' . $post->post_name ) );
+		// The editor asks for the link with the slug left as a placeholder.
+		return home_url( user_trailingslashit( self::$custom_prefix . '/' . ( $leavename ? '%postname%' : $post->post_name ) ) );
 	}
 
 	/**
-	 * Use wp_get_post_terms (not get_the_category) — safer inside post_link / early bootstrap.
-	 * Order by term_order so the first *assigned* category wins (matches UI intent).
+	 * /{category}/{post-name}/. The category is the one core's %category% tag would
+	 * use; a post with no usable category keeps its Settings → Permalinks link.
 	 *
 	 * @param string         $permalink Default permalink.
 	 * @param \WP_Post|null  $post        Post object.
@@ -348,7 +465,6 @@ class General_Post_Permalink_Settings {
 	 * @return string
 	 */
 	public static function post_link_first_category_prefix( $permalink, $post, $leavename ) {
-		unset( $leavename );
 		if ( self::$post_link_depth > 2 ) {
 			return $permalink;
 		}
@@ -365,28 +481,37 @@ class General_Post_Permalink_Settings {
 
 		self::$post_link_depth++;
 		try {
-			$terms = wp_get_post_terms(
-				$post->ID,
-				'category',
-				[
-					'number'     => 1,
-					'orderby'    => 'term_order',
-					'order'      => 'ASC',
-					'fields'     => 'all',
-					'hide_empty' => false,
-				]
-			);
+			$category = self::url_category( $post );
+			$cat_slug = $category ? $category->slug : self::get_default_category_slug_for_urls();
 
-			if ( is_wp_error( $terms ) || empty( $terms ) ) {
-				$cat_slug = self::get_default_category_slug_for_urls();
-			} else {
-				$cat_slug = $terms[0]->slug;
+			// No rule exists for this slug, so the link would be a 404.
+			if ( ! isset( self::routable_category_slugs()[ sanitize_title( $cat_slug ) ] ) ) {
+				return $permalink;
 			}
 
-			return home_url( user_trailingslashit( $cat_slug . '/' . $post->post_name ) );
+			return home_url( user_trailingslashit( $cat_slug . '/' . ( $leavename ? '%postname%' : $post->post_name ) ) );
 		} finally {
 			self::$post_link_depth--;
 		}
+	}
+
+	/**
+	 * The category a post's URL and breadcrumb use: the assigned category with the
+	 * lowest ID, as core picks for %category%. WordPress does not store the order
+	 * categories were ticked in. A site or plugin with a "primary category" can
+	 * choose another through core's `post_link_category` filter.
+	 *
+	 * @param \WP_Post $post Post.
+	 * @return \WP_Term|null
+	 */
+	private static function url_category( \WP_Post $post ): ?\WP_Term {
+		$terms = get_the_terms( $post, 'category' );
+		if ( ! is_array( $terms ) || empty( $terms ) ) {
+			return null;
+		}
+		$terms = wp_list_sort( $terms, 'term_id' );
+		$first = apply_filters( 'post_link_category', $terms[0], $terms, $post );
+		return $first instanceof \WP_Term ? $first : $terms[0];
 	}
 
 	/**
@@ -439,18 +564,9 @@ class General_Post_Permalink_Settings {
 				];
 			}
 		} elseif ( 'category_prefix' === $mode ) {
-			$terms = wp_get_post_terms(
-				$post_id,
-				'category',
-				[
-					'number'     => 1,
-					'orderby'    => 'term_order',
-					'order'      => 'ASC',
-					'hide_empty' => false,
-				]
-			);
-			if ( ! is_wp_error( $terms ) && ! empty( $terms ) ) {
-				$t    = $terms[0];
+			$post = get_post( $post_id );
+			$t    = $post instanceof \WP_Post ? self::url_category( $post ) : null;
+			if ( $t ) {
 				$link = get_term_link( $t );
 				if ( ! is_wp_error( $link ) ) {
 					$extras[] = [

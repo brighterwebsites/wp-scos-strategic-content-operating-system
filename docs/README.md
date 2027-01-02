@@ -23,6 +23,7 @@ This folder is the master copy of the SCOS documentation. All pages are drafts u
 ## AI agents
 
 - [Customer-facing AI agent tools](agents/search.md)
+- [Keep developer tools away from other administrators](agents/developer-tools.md)
 
 ## Page header
 

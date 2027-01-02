@@ -3,7 +3,7 @@
  * Plugin Name: Site Essentials
  * Plugin URI:  https://brighterwebsites.com.au
  * Description: Modular site management system - Performance, Analytics, SEO, and more
- * Version:     1.10.1
+ * Version:     1.11.0
  * Author:      Brighter Websites
  * Author URI:  https://brighterwebsites.com.au
  * License:     GPL-3.0-or-later
@@ -119,7 +119,7 @@ add_action( 'init', [ 'SE_Deployment_Check', 'init' ] );
  *
  * @since 1.0.0
  */
-define('SITE_ESSENTIALS_VERSION', '1.10.1');
+define('SITE_ESSENTIALS_VERSION', '1.11.0');
 
 /**
  * Site Essentials Base Path
@@ -308,6 +308,9 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 		// Legacy meta registry + cleanup (Core, not a module — always available).
 		\WP_CLI::add_command( 'scos legacy-meta', \SiteEssentials\Core\CLI\Legacy_Meta_Command::class );
 
+		// Developer-only abilities: who has access, what is blocked here.
+		\WP_CLI::add_command( 'scos ability-policy', [ \SiteEssentials\Core\Ability_Policy::class, 'cli' ] );
+
 		// ai-knowledge/ HTTP guard: install + probe now (run after pushing strategy files).
 		\WP_CLI::add_command( 'scos ai-knowledge-guard', [ \SiteEssentials\Core\Ai_Knowledge_Guard::class, 'cli' ] );
 
@@ -328,6 +331,9 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 		}
 	}, 20 );
 }
+
+// Developer-only abilities. Not a module and not on init: it must hold whatever is switched on.
+\SiteEssentials\Core\Ability_Policy::init();
 
 /**
  * HTTP / admin helpers that rely on wp_options but must not depend on the SEO module being enabled.
